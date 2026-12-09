@@ -44,7 +44,11 @@ class AudioFeed {
   State state() const;
   /// The samples from fromMs to toMs (within the buffer).
   std::vector<float> samples(int64_t fromMs, int64_t toMs) const;
-  void dropBefore(int64_t ms);  // the samples before ms are no longer needed
+  /// How many seeks the feed was asked for so far: a step reads it when it begins.
+  uint64_t seeks() const;
+  /// The samples before ms are no longer needed; nothing is dropped if the feed
+  /// was moved since seeksSeen (seeks()): ms is a place the film left.
+  void dropBefore(int64_t ms, uint64_t seeksSeen);
   void seek(int64_t positionMs);  // any thread
   /// Waits until new samples, the end or an error, at most for timeout.
   void waitForChange(std::chrono::milliseconds timeout) const;
@@ -59,6 +63,7 @@ class AudioFeed {
   mutable std::mutex mutex_;
   mutable std::condition_variable changed_;
   std::deque<float> buffer_;
+  uint64_t seeks_ = 0;
   int64_t startMs_ = 0;
   bool startKnown_ = false;
   bool ended_ = false;
