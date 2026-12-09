@@ -3,14 +3,16 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`); the versions in between were numbered on `develop` and went out with the
 next release.
 
-## Unreleased
+## 0.6.0 - 2026-12-09
 
 ### Added
 
 - This changelog.
+- `se_subtitler_ready_until`: the end of the stretch ready that holds a position, so that a caller knows
+  how much is ready ahead of a player without keeping its own copy of the engine's stretches.
 
 ### Changed
 
@@ -18,11 +20,6 @@ next release.
   jump (an ABI change). A position ready, with the queue going on from the end of its stretch, is no jump as
   before; a position at most `jump_margin_ms` ahead of where the queue goes on is no jump either, once a
   seek or a step placed the queue. The new config key `jump_margin_ms` is `0` by default: no margin, as before.
-
-### Added
-
-- `se_subtitler_ready_until`: the end of the stretch ready that holds a position, so that a caller knows
-  how much is ready ahead of a player without keeping its own copy of the engine's stretches.
 
 ### Fixed
 
