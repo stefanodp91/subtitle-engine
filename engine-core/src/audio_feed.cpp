@@ -107,8 +107,14 @@ std::vector<float> AudioFeed::samples(int64_t fromMs, int64_t toMs) const {
   return std::vector<float>(buffer_.begin() + static_cast<long>(a), buffer_.begin() + static_cast<long>(std::max(a, b)));
 }
 
-void AudioFeed::dropBefore(int64_t ms) {
+uint64_t AudioFeed::seeks() const {
   std::lock_guard<std::mutex> lock(mutex_);
+  return seeks_;
+}
+
+void AudioFeed::dropBefore(int64_t ms, uint64_t seeksSeen) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (seeks_ != seeksSeen) return;
   const size_t n = std::min(buffer_.size(), msToSamples(ms - startMs_));
   buffer_.erase(buffer_.begin(), buffer_.begin() + static_cast<long>(n));
   startMs_ += samplesToMs(n);
@@ -118,6 +124,7 @@ void AudioFeed::dropBefore(int64_t ms) {
 void AudioFeed::seek(int64_t positionMs) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
+    ++seeks_;
     buffer_.clear();
     startMs_ = positionMs;
     startKnown_ = true;

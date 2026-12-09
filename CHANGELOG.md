@@ -12,6 +12,13 @@ next release.
 
 - This changelog.
 
+### Fixed
+
+- A seek that comes while a step translates or saves its piece: the step returns `cancelled`, as
+  `se_subtitler_seek` says, and nothing of that piece is ready or saved. Before, the step kept its lines and
+  then dropped the audio the feed had already read from the new place, so the next step started later than
+  the seek and declared ready a stretch it never heard.
+
 ## 0.5.0 - 2026-11-27
 
 ### Added
