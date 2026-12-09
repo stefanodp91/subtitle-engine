@@ -41,22 +41,32 @@ Subtitler::~Subtitler() = default;
 
 void Subtitler::setTranslator(TextTranslator* translator) { impl_->translator = translator; }
 
-void Subtitler::seek(int64_t positionMs) {
+int64_t Subtitler::readyUntil(int64_t positionMs) const {
+  std::lock_guard<std::mutex> lock(impl_->readyMutex);
+  return impl_->ready.endOf(positionMs);
+}
+
+bool Subtitler::seek(int64_t positionMs) {
   Impl& m = *impl_;
   {
     std::lock_guard<std::mutex> lock(m.readyMutex);
-    // Heard already, and the queue goes on where that stretch ends: it keeps
-    // going. A queue elsewhere (a subtitler just opened on saved stretches)
-    // starts over there; its step then skips to the stretch's end.
-    if (m.ready.contains(positionMs)) {
-      const int64_t queue = m.nextFromMs;
-      const int64_t queueGoesOnFrom = m.ready.contains(queue) ? m.ready.endOf(queue) : queue;
-      if (queueGoesOnFrom == m.ready.endOf(positionMs)) return;
-    }
+    // Where the queue goes on: a seek not taken yet, or past the stretch ready it is in.
+    const int64_t pending = m.pendingSeek;
+    const int64_t queue = pending >= 0 ? pending : m.nextFromMs.load();
+    const int64_t goesOnFrom = m.ready.contains(queue) ? m.ready.endOf(queue) : queue;
+    // Heard already, and the queue keeps going from where that stretch ends. A queue
+    // elsewhere (a subtitler just opened on saved stretches) starts over there; its
+    // step then skips to the stretch's end.
+    if (m.ready.contains(positionMs) && goesOnFrom == m.ready.endOf(positionMs)) return false;
+    // A little ahead of the queue: the listening is only behind, and goes on.
+    const int64_t margin = m.spec.config.jumpMargin.count();
+    if (m.placed && margin > 0 && positionMs >= goesOnFrom && positionMs - goesOnFrom <= margin) return false;
   }
   m.pendingSeek = positionMs;
+  m.placed = true;
   ++m.generation;
   m.feed->seek(positionMs);
+  return true;
 }
 
 void Subtitler::cancel() {
@@ -119,11 +129,13 @@ bool Subtitler::Impl::save(const std::vector<Cue>& cues, std::string* errorCode)
 
 Step Subtitler::step() {
   Impl& m = *impl_;
+  m.placed = true;
   const int64_t jump = m.pendingSeek.exchange(-1);
   if (jump >= 0) m.restartAt(jump);
   if (!m.waiting) m.skipReady();
-  const uint64_t generation = m.generation;
-  const Stale stale = [&m, generation] { return m.cancelled || m.generation != generation; };
+  m.stepGeneration = m.generation;
+  m.stepFeedSeeks = m.feed->seeks();
+  const Stale stale = [&m] { return m.cancelled || m.generation != m.stepGeneration; };
   m.lastStage = Stage::kAudio;
   m.lastFraction = 0;
   m.report(Stage::kAudio, 0);
@@ -175,6 +187,12 @@ Step Subtitler::Impl::finish(Step step, std::vector<Sentence> sentences, int64_t
   if (step.timing.pieceMs >= 0)
     step.timing.translateMs =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - translating).count();
+  // A jump came while the piece was translated: it is for a place the film
+  // left, and nothing of it is ready or saved.
+  if (cancelled || generation != stepGeneration) {
+    step.status = StepStatus::kCancelled;
+    return step;
+  }
   step.cues = formatter.format(previous, sentences);
   step.readyUntilMs = std::max(readyUntilMs, step.fromMs);
   // A cue pushed after the one before it never starts past its stretch: a
@@ -196,7 +214,7 @@ Step Subtitler::Impl::finish(Step step, std::vector<Sentence> sentences, int64_t
   const auto saving = std::chrono::steady_clock::now();
   if (!save(step.cues, &step.errorCode)) step.status = StepStatus::kError;  // store_failed: the cues still go out
   if (store) step.saveMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - saving).count();
-  feed->dropBefore(std::min(first.atMs, spec.config.second.enabled ? second.atMs : first.atMs));
+  feed->dropBefore(std::min(first.atMs, spec.config.second.enabled ? second.atMs : first.atMs), stepFeedSeeks);
   report(Stage::kTranslating, 1.0);
   return step;
 }

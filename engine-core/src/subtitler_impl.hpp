@@ -69,8 +69,11 @@ struct Subtitler::Impl {
   TextTranslator* translator = nullptr;
 
   std::atomic<uint64_t> generation{0};
+  uint64_t stepGeneration = 0;  // generation when the step in course began
+  uint64_t stepFeedSeeks = 0;   // the feed's seeks when the step in course began
   std::atomic<bool> cancelled{false};
   std::atomic<int64_t> pendingSeek{-1};
+  std::atomic<bool> placed{false};  // a seek or a step gave the queue a place: before, it is at 0 by default
   std::mutex readyMutex;  // ready is asked by seek() from any thread
   ReadyRanges ready;
 
