@@ -101,6 +101,36 @@ TEST(SubtitlerCapi, RoundTripsOnFixture) {
   std::fclose(f.file);
 }
 
+TEST(SubtitlerCapi, SeekAndReadyUntilWithoutASubtitler) {
+  EXPECT_EQ(se_subtitler_seek(nullptr, 5000), 0);
+  EXPECT_EQ(se_subtitler_ready_until(nullptr, 5000), 5000);
+}
+
+// A seek says whether it is a jump; what is ready reaches the step's end.
+TEST(SubtitlerCapi, SeekSaysAJumpAndReadyUntilTheStretch) {
+  if (!haveSpeech()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
+  char* error = nullptr;
+  se_listener* listener = se_listener_open(listenerSpec().c_str(), &error);
+  ASSERT_NE(listener, nullptr) << errorCode(error);
+  CFile f;
+  se_media_source source = sourceOver(&f, fixture("speech/english.mkv"));
+  se_subtitler* sub = se_subtitler_open(listener, &source, R"({"target_language":"en","config":{"jump_margin_ms":30000}})",
+                                        nullptr, nullptr, &error);
+  ASSERT_NE(sub, nullptr) << errorCode(error);
+  char* step = se_subtitler_step(sub, &error);
+  ASSERT_NE(step, nullptr) << errorCode(error);
+  json j = takeJson(step);
+  ASSERT_EQ(j.at("status"), "cues") << j.dump();
+  const long long from = j.at("from_ms"), until = j.at("ready_until_ms");
+  EXPECT_EQ(se_subtitler_ready_until(sub, from), until);
+  EXPECT_EQ(se_subtitler_seek(sub, from + 100), 0) << "ready, the queue goes on from its end";
+  EXPECT_EQ(se_subtitler_seek(sub, until + 10000), 0) << "within the margin";
+  EXPECT_EQ(se_subtitler_seek(sub, until + 40000), 1);
+  se_subtitler_close(sub);
+  se_listener_close(listener);
+  std::fclose(f.file);
+}
+
 TEST(SubtitlerCapi, RejectsMalformedSpec) {
   if (!haveSpeech()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
   char* error = nullptr;

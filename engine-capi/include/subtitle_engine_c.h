@@ -96,7 +96,7 @@ SE_API void se_listener_close(se_listener* listener);
  *   again from the start. Every key of config is optional, with
  *   the engine's defaults: piece_ms, cut_min_ms, first_piece_ms, first_cut_ms, first_pause_min_ms,
  *   first_pause_open_ms, pause_min_ms, min_tail_ms, first_probe_every_ms, stall_ms, wait_poll_ms,
- *   read_ahead_ms, retry_languages, temperature_inc, line_chars, max_lines, min_on_screen_ms,
+ *   read_ahead_ms, jump_margin_ms (0 by default: no margin), retry_languages, temperature_inc, line_chars, max_lines, min_on_screen_ms,
  *   max_on_screen_ms, gap_ms, min_length_ms, slack_ms, cut_margin, break_slack, loop_min_repeats,
  *   loop_keep, loop_phrase_chars, duplicate_window_ms, duplicate_min_words, duplicate_look_back,
  *   repeat_pause_ms, prompt_share, prompt_min_words, prompt_name_min_chars, credit_patterns,
@@ -125,8 +125,15 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
  * no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error. */
 SE_API char* se_subtitler_step(se_subtitler* subtitler, char** error_json);
 
-/* Any thread. Outside the stretch already heard, a running step returns "cancelled". */
-SE_API void se_subtitler_seek(se_subtitler* subtitler, long long position_ms);
+/* Any thread, never after close. Returns 1 if the queue starts over at position_ms, and a running step
+ * returns "cancelled"; 0 if the seek is no jump: position_ms is ready and the queue goes on from the end
+ * of its stretch, or, once a seek or a step placed the queue, it is at most config's jump_margin_ms
+ * ahead of where the queue goes on (the listening is only behind). 0 for NULL. */
+SE_API int se_subtitler_seek(se_subtitler* subtitler, long long position_ms);
+/* Any thread, never after close: the end of the stretch ready that holds position_ms (the end itself
+ * is not in it), or position_ms if it is not ready; what is ready ahead of a player there is the
+ * difference. position_ms for NULL. */
+SE_API long long se_subtitler_ready_until(se_subtitler* subtitler, long long position_ms);
 SE_API void se_subtitler_cancel(se_subtitler* subtitler);
 SE_API void se_subtitler_close(se_subtitler* subtitler);
 

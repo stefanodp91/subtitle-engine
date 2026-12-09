@@ -57,7 +57,7 @@ SubtitlerConfig configFrom(const json& c) {
                            {"first_cut_ms", &p.firstCut}, {"first_pause_min_ms", &p.firstPauseMin},
                            {"first_pause_open_ms", &p.firstPauseOpen}, {"pause_min_ms", &p.pauseMin},
                            {"min_tail_ms", &p.minTail}, {"first_probe_every_ms", &p.firstProbeEvery},
-                           {"stall_ms", &cfg.stall}, {"wait_poll_ms", &cfg.waitPoll}, {"read_ahead_ms", &cfg.readAhead},
+                           {"stall_ms", &cfg.stall}, {"wait_poll_ms", &cfg.waitPoll}, {"read_ahead_ms", &cfg.readAhead}, {"jump_margin_ms", &cfg.jumpMargin},
                            {"min_on_screen_ms", &cfg.format.minOnScreen}, {"max_on_screen_ms", &cfg.format.maxOnScreen},
                            {"gap_ms", &cfg.format.gap}, {"min_length_ms", &cfg.format.minLength},
                            {"slack_ms", &cfg.format.slack}, {"duplicate_window_ms", &cfg.cleanup.duplicateWindow},
@@ -229,8 +229,12 @@ SE_API char* se_subtitler_step(se_subtitler* subtitler, char** errorJson) try {
   return nullptr;
 }
 
-SE_API void se_subtitler_seek(se_subtitler* subtitler, long long positionMs) {
-  if (subtitler) subtitler->subtitler->seek(positionMs);
+SE_API int se_subtitler_seek(se_subtitler* subtitler, long long positionMs) {
+  return subtitler && subtitler->subtitler->seek(positionMs) ? 1 : 0;
+}
+
+SE_API long long se_subtitler_ready_until(se_subtitler* subtitler, long long positionMs) {
+  return subtitler ? subtitler->subtitler->readyUntil(positionMs) : positionMs;
 }
 
 SE_API void se_subtitler_cancel(se_subtitler* subtitler) {
