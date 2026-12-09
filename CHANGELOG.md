@@ -12,6 +12,18 @@ next release.
 
 - This changelog.
 
+### Changed
+
+- `se_subtitler_seek` returns `int`: `1` if the queue starts over at the position, `0` if the seek is no
+  jump (an ABI change). A position ready, with the queue going on from the end of its stretch, is no jump as
+  before; a position at most `jump_margin_ms` ahead of where the queue goes on is no jump either, once a
+  seek or a step placed the queue. The new config key `jump_margin_ms` is `0` by default: no margin, as before.
+
+### Added
+
+- `se_subtitler_ready_until`: the end of the stretch ready that holds a position, so that a caller knows
+  how much is ready ahead of a player without keeping its own copy of the engine's stretches.
+
 ### Fixed
 
 - A seek that comes while a step translates or saves its piece: the step returns `cancelled`, as

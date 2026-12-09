@@ -28,6 +28,8 @@ struct SubtitlerConfig {
   std::chrono::milliseconds stall{20000};          // DEC-843
   std::chrono::milliseconds waitPoll{200};
   std::chrono::milliseconds readAhead{60000};      // how much audio is decoded ahead of the queue
+  // How far ahead of where the queue goes on a seek is no jump (the listening is only behind); 0: none.
+  std::chrono::milliseconds jumpMargin{0};
   std::vector<std::string> retryLanguages{"ja"};   // DEC-847
   float temperatureInc = 0.2f;
 };
@@ -80,7 +82,12 @@ class Subtitler {
   Subtitler& operator=(const Subtitler&) = delete;
 
   void setTranslator(TextTranslator* translator);  // not owned; null when the audio is in the target language
-  void seek(int64_t positionMs);  // any thread: outside the ready stretch, the running step returns kCancelled
+  /// Any thread. Whether the queue starts over at positionMs: not for a position ready with the queue
+  /// going on from the end of its stretch, nor (once placed) up to config.jumpMargin ahead of where
+  /// the queue goes on. A jump makes a running step return kCancelled.
+  bool seek(int64_t positionMs);
+  /// Any thread: the end of the stretch ready that holds positionMs, or positionMs if it is not ready.
+  int64_t readyUntil(int64_t positionMs) const;
   void cancel();                  // any thread
   Step step();                    // blocking: hears, cleans, translates and shapes one piece, then saves
 

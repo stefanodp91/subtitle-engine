@@ -41,22 +41,32 @@ Subtitler::~Subtitler() = default;
 
 void Subtitler::setTranslator(TextTranslator* translator) { impl_->translator = translator; }
 
-void Subtitler::seek(int64_t positionMs) {
+int64_t Subtitler::readyUntil(int64_t positionMs) const {
+  std::lock_guard<std::mutex> lock(impl_->readyMutex);
+  return impl_->ready.endOf(positionMs);
+}
+
+bool Subtitler::seek(int64_t positionMs) {
   Impl& m = *impl_;
   {
     std::lock_guard<std::mutex> lock(m.readyMutex);
-    // Heard already, and the queue goes on where that stretch ends: it keeps
-    // going. A queue elsewhere (a subtitler just opened on saved stretches)
-    // starts over there; its step then skips to the stretch's end.
-    if (m.ready.contains(positionMs)) {
-      const int64_t queue = m.nextFromMs;
-      const int64_t queueGoesOnFrom = m.ready.contains(queue) ? m.ready.endOf(queue) : queue;
-      if (queueGoesOnFrom == m.ready.endOf(positionMs)) return;
-    }
+    // Where the queue goes on: a seek not taken yet, or past the stretch ready it is in.
+    const int64_t pending = m.pendingSeek;
+    const int64_t queue = pending >= 0 ? pending : m.nextFromMs.load();
+    const int64_t goesOnFrom = m.ready.contains(queue) ? m.ready.endOf(queue) : queue;
+    // Heard already, and the queue keeps going from where that stretch ends. A queue
+    // elsewhere (a subtitler just opened on saved stretches) starts over there; its
+    // step then skips to the stretch's end.
+    if (m.ready.contains(positionMs) && goesOnFrom == m.ready.endOf(positionMs)) return false;
+    // A little ahead of the queue: the listening is only behind, and goes on.
+    const int64_t margin = m.spec.config.jumpMargin.count();
+    if (m.placed && margin > 0 && positionMs >= goesOnFrom && positionMs - goesOnFrom <= margin) return false;
   }
   m.pendingSeek = positionMs;
+  m.placed = true;
   ++m.generation;
   m.feed->seek(positionMs);
+  return true;
 }
 
 void Subtitler::cancel() {
@@ -119,6 +129,7 @@ bool Subtitler::Impl::save(const std::vector<Cue>& cues, std::string* errorCode)
 
 Step Subtitler::step() {
   Impl& m = *impl_;
+  m.placed = true;
   const int64_t jump = m.pendingSeek.exchange(-1);
   if (jump >= 0) m.restartAt(jump);
   if (!m.waiting) m.skipReady();

@@ -344,7 +344,14 @@ class SubtitleEngineBindings {
 
   /// Blocking: hears, cleans, translates and shapes one piece. Returns
   /// {"status":"cues"|"end_of_media"|"cancelled"|"translator_needed","from_ms":…,"ready_until_ms":…,
-  /// "audio_language":"en","cues":[{"start_ms","end_ms","text"}]}, or NULL with code io_error,
+  /// "audio_language":"en","cues":[{"start_ms","end_ms","text"}]}, with "save_ms" (how long the
+  /// step's save took, the file on the disk included, to a tenth of a millisecond) when the spec has
+  /// a store and the step saved, and, when the step heard a piece, "timing":{"wait_ms" (waiting for
+  /// the piece: the audio's bytes and the speech detector's probes), "speech_probe_ms" (of which the
+  /// detector), "hear_ms" (the recognizer), "translate_ms", "piece_ms" (the media the piece covered,
+  /// before a packed cue cut it back), "speech_ms" (the speech found in the piece; -1 if not asked),
+  /// "reheard" (a cue packed denser than speech cut the piece back)}, for diagnostics; or NULL with
+  /// code io_error,
   /// no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error.
   ffi.Pointer<ffi.Char> se_subtitler_step(
     ffi.Pointer<se_subtitler> subtitler,
@@ -370,19 +377,41 @@ class SubtitleEngineBindings {
         )
       >();
 
-  /// Any thread. Outside the stretch already heard, a running step returns "cancelled".
-  void se_subtitler_seek(ffi.Pointer<se_subtitler> subtitler, int position_ms) {
+  /// Any thread, never after close. Returns 1 if the queue starts over at position_ms, and a running step
+  /// returns "cancelled"; 0 if the seek is no jump: position_ms is ready and the queue goes on from the end
+  /// of its stretch, or, once a seek or a step placed the queue, it is at most config's jump_margin_ms
+  /// ahead of where the queue goes on (the listening is only behind). 0 for NULL.
+  int se_subtitler_seek(ffi.Pointer<se_subtitler> subtitler, int position_ms) {
     return _se_subtitler_seek(subtitler, position_ms);
   }
 
   late final _se_subtitler_seekPtr =
       _lookup<
         ffi.NativeFunction<
-          ffi.Void Function(ffi.Pointer<se_subtitler>, ffi.LongLong)
+          ffi.Int Function(ffi.Pointer<se_subtitler>, ffi.LongLong)
         >
       >('se_subtitler_seek');
   late final _se_subtitler_seek = _se_subtitler_seekPtr
-      .asFunction<void Function(ffi.Pointer<se_subtitler>, int)>();
+      .asFunction<int Function(ffi.Pointer<se_subtitler>, int)>();
+
+  /// Any thread, never after close: the end of the stretch ready that holds position_ms (the end itself
+  /// is not in it), or position_ms if it is not ready; what is ready ahead of a player there is the
+  /// difference. position_ms for NULL.
+  int se_subtitler_ready_until(
+    ffi.Pointer<se_subtitler> subtitler,
+    int position_ms,
+  ) {
+    return _se_subtitler_ready_until(subtitler, position_ms);
+  }
+
+  late final _se_subtitler_ready_untilPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.LongLong Function(ffi.Pointer<se_subtitler>, ffi.LongLong)
+        >
+      >('se_subtitler_ready_until');
+  late final _se_subtitler_ready_until = _se_subtitler_ready_untilPtr
+      .asFunction<int Function(ffi.Pointer<se_subtitler>, int)>();
 
   void se_subtitler_cancel(ffi.Pointer<se_subtitler> subtitler) {
     return _se_subtitler_cancel(subtitler);
@@ -406,8 +435,9 @@ class SubtitleEngineBindings {
   late final _se_subtitler_close = _se_subtitler_closePtr
       .asFunction<void Function(ffi.Pointer<se_subtitler>)>();
 
-  /// The subtitles saved for a film's version: {"audio_language":"en","ranges":[[0,64000]],
-  /// "cues":[{"start_ms","end_ms","text"}]}, or NULL with code not_found, corrupt_data or other_media.
+  /// The subtitles saved for a film's version, whatever model made them: {"audio_language":"en",
+  /// "ranges":[[0,64000]],"cues":[{"start_ms","end_ms","text"}]}, or NULL with code not_found,
+  /// corrupt_data, other_format or other_media.
   ffi.Pointer<ffi.Char> se_subtitles_load(
     ffi.Pointer<ffi.Char> path,
     ffi.Pointer<ffi.Char> media_id,
@@ -432,6 +462,36 @@ class SubtitleEngineBindings {
       .asFunction<
         ffi.Pointer<ffi.Char> Function(
           ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  /// The same, read with the "store" object a subtitler's spec takes ({"path","media_id","model"}):
+  /// only the cues made by that model, else NULL with code other_model; invalid_argument for a
+  /// store_json that is not one.
+  ffi.Pointer<ffi.Char> se_subtitles_load_store(
+    ffi.Pointer<ffi.Char> store_json,
+    ffi.Pointer<ffi.Char> target_language,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error_json,
+  ) {
+    return _se_subtitles_load_store(store_json, target_language, error_json);
+  }
+
+  late final _se_subtitles_load_storePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('se_subtitles_load_store');
+  late final _se_subtitles_load_store = _se_subtitles_load_storePtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
           ffi.Pointer<ffi.Char>,
           ffi.Pointer<ffi.Char>,
           ffi.Pointer<ffi.Pointer<ffi.Char>>,
