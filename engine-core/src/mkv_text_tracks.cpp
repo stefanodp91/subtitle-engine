@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "ebml.hpp"
+#include "file_media_source.hpp"
 #include "mkv_internal.hpp"
 
 namespace subtitle_engine {
@@ -28,16 +29,20 @@ constexpr uint32_t kEbml = 0x1A45DFA3, kSegment = 0x18538067, kInfo = 0x1549A966
 constexpr uint64_t kSubtitleTrackType = 0x11;
 // A subtitle block never needs more than this once decompressed.
 constexpr size_t kMaxBlockBytes = 1 << 20;
+// A codec ID, a language, a track's name or the bytes a header stripping puts back are a few
+// bytes: one longer than this (a damaged or hostile file) is left out instead of read into memory.
+constexpr uint64_t kMaxHeaderStringBytes = 4096;
+
+// The string of an element of size bytes, unless it is longer than kMaxHeaderStringBytes.
+void readHeaderString(EbmlReader& r, uint64_t size, std::string* out) {
+  if (size <= kMaxHeaderStringBytes) r.readBytes(size, out);
+}
 
 struct TrackInfo {
   TextTrack track;
   uint64_t type = 0;
   ContentEncoding encoding;
   bool legacyWebVtt = false;  // D_WEBVTT/*: each block starts with the cue id and settings lines
-};
-
-struct FileCloser {
-  void operator()(FILE* f) const { fclose(f); }
 };
 
 bool isSegmentChild(uint32_t id) {
@@ -79,7 +84,7 @@ void parseContentEncodings(EbmlReader& r, int64_t end, ContentEncoding* out) {
                       : algo == 0 ? ContentEncoding::Kind::Zlib
                                   : ContentEncoding::Kind::None;
         } else if (pid == kContentCompSettings) {
-          r.readBytes(psize, &out->strippedBytes);
+          readHeaderString(r, psize, &out->strippedBytes);
         }
         return true;
       });
@@ -97,10 +102,10 @@ TrackInfo parseTrackEntry(EbmlReader& r, int64_t end) {
     switch (id) {
       case kTrackNumber: if (r.readUInt(size, &v)) info.track.number = v; break;
       case kTrackType: if (r.readUInt(size, &v)) info.type = v; break;
-      case kCodecId: r.readBytes(size, &info.track.codec); break;
-      case kLanguage: r.readBytes(size, &info.track.language); break;
-      case kLanguageBcp47: r.readBytes(size, &info.track.languageBcp47); break;
-      case kName: r.readBytes(size, &info.track.name); break;
+      case kCodecId: readHeaderString(r, size, &info.track.codec); break;
+      case kLanguage: readHeaderString(r, size, &info.track.language); break;
+      case kLanguageBcp47: readHeaderString(r, size, &info.track.languageBcp47); break;
+      case kName: readHeaderString(r, size, &info.track.name); break;
       case kFlagDefault: if (r.readUInt(size, &v)) info.track.isDefault = v != 0; break;
       case kFlagForced: if (r.readUInt(size, &v)) info.track.isForced = v != 0; break;
       case kFlagHearingImpaired: if (r.readUInt(size, &v)) info.track.hearingImpaired = v != 0; break;
@@ -121,7 +126,7 @@ TrackInfo parseTrackEntry(EbmlReader& r, int64_t end) {
 }
 
 struct Header {
-  std::unique_ptr<FILE, FileCloser> file;
+  std::unique_ptr<FileMediaSource> file;  // the path's, when read from a path
   std::unique_ptr<EbmlReader> reader;
   int64_t segmentEnd = 0;
   uint64_t timestampScale = 1000000;
@@ -129,31 +134,35 @@ struct Header {
   int64_t firstClusterAt = -1;  // position of the first cluster's ID
 };
 
-// Reads the EBML header, the segment, Info and Tracks, stopping at the first cluster.
-bool readHeader(const std::string& path, Header* h, std::string* errorCode) {
-  h->file.reset(fopen(path.c_str(), "rb"));
-  if (!h->file) {
-    *errorCode = "io_error";
-    return false;
-  }
-  h->reader = std::make_unique<EbmlReader>(h->file.get());
+// Why a reader stopped short, or "" when it did not: bytes not there yet, or a failed read.
+std::string stopOf(const EbmlReader& r) {
+  if (r.waited()) return "bytes_not_there";
+  if (r.failed()) return "io_error";
+  return "";
+}
+
+// Reads the EBML header, the segment, Info and Tracks, stopping at the first cluster's ID: nothing
+// after it. A read that waits or fails on the way is an error, never a shorter list of tracks.
+bool readHeader(MediaSource& source, Header* h, std::string* errorCode) {
+  h->reader = std::make_unique<EbmlReader>(source);
   EbmlReader& r = *h->reader;
   uint32_t id;
   uint64_t size;
   bool unknown;
   if (!r.readId(&id) || id != kEbml || !r.readSize(&size, &unknown) || unknown || !r.seek(r.position() + size) ||
       !r.readId(&id) || id != kSegment || !r.readSize(&size, &unknown)) {
-    *errorCode = "not_matroska";
+    *errorCode = stopOf(r).empty() ? "not_matroska" : stopOf(r);
     return false;
   }
   h->segmentEnd = unknown ? r.fileSize() : std::min<int64_t>(r.position() + size, r.fileSize());
   while (r.position() < h->segmentEnd) {
     int64_t at = r.position();
-    if (!r.readId(&id) || !r.readSize(&size, &unknown)) break;
+    if (!r.readId(&id)) break;
     if (id == kCluster) {
       h->firstClusterAt = at;
       break;
     }
+    if (!r.readSize(&size, &unknown)) break;
     int64_t end = unknown ? h->segmentEnd : std::min<int64_t>(r.position() + size, r.fileSize());
     if (id == kInfo) {
       forEachChild(r, end, [&](uint32_t cid, uint64_t csize, int64_t) {
@@ -169,7 +178,28 @@ bool readHeader(const std::string& path, Header* h, std::string* errorCode) {
     }
     if (!r.seek(end)) break;
   }
-  return true;
+  *errorCode = stopOf(r);
+  return errorCode->empty();
+}
+
+bool readHeader(const std::string& path, Header* h, std::string* errorCode) {
+  h->file = std::make_unique<FileMediaSource>(path);
+  if (!h->file->opened()) {
+    *errorCode = "io_error";
+    return false;
+  }
+  return readHeader(*h->file, h, errorCode);
+}
+
+std::vector<TextTrack> subtitleTracksOf(const Header& h) {
+  std::vector<TextTrack> out;
+  for (const auto& info : h.tracks) {
+    if (info.type != kSubtitleTrackType) continue;
+    TextTrack track = info.track;
+    track.isText = isTextCodec(track.codec);
+    out.push_back(track);
+  }
+  return out;
 }
 
 std::string textFromPayload(const TrackInfo& info, std::string payload) {
@@ -263,14 +293,13 @@ std::vector<TextTrack> listTextTracks(const std::string& path, std::string* erro
 std::vector<TextTrack> listSubtitleTracks(const std::string& path, std::string* errorCode) {
   Header h;
   if (!readHeader(path, &h, errorCode)) return {};
-  std::vector<TextTrack> out;
-  for (const auto& info : h.tracks) {
-    if (info.type != kSubtitleTrackType) continue;
-    TextTrack track = info.track;
-    track.isText = isTextCodec(track.codec);
-    out.push_back(track);
-  }
-  return out;
+  return subtitleTracksOf(h);
+}
+
+std::vector<TextTrack> listSubtitleTracks(MediaSource& source, std::string* errorCode) {
+  Header h;
+  if (!readHeader(source, &h, errorCode)) return {};
+  return subtitleTracksOf(h);
 }
 
 std::optional<Extraction> extractTextTrack(const std::string& path, uint64_t trackNumber, std::string* errorCode) {

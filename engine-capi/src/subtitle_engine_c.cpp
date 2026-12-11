@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+#include "c_media_source.hpp"
 #include "capi_common.hpp"
 #include "subtitle_engine/mkv_text_tracks.hpp"
 #include "subtitle_engine/translator.hpp"
@@ -89,6 +90,24 @@ char* tracksJson(const std::vector<subtitle_engine::TextTrack>& tracks, bool wit
 SE_API char* se_mkv_subtitle_tracks(const char* path, char** errorJson) try {
   std::string code;
   auto tracks = subtitle_engine::listSubtitleTracks(path ? path : "", &code);
+  if (!code.empty()) {
+    setError(errorJson, code, messageFor(code));
+    return nullptr;
+  }
+  return tracksJson(tracks, true);
+} catch (...) {
+  setError(errorJson, "io_error", messageFor("io_error"));
+  return nullptr;
+}
+
+SE_API char* se_media_subtitle_tracks(const se_media_source* source, char** errorJson) try {
+  if (!source || !source->read) {
+    setError(errorJson, "invalid_argument", messageFor("invalid_argument"));
+    return nullptr;
+  }
+  subtitle_engine::capi::CMediaSource media(*source);
+  std::string code;
+  auto tracks = subtitle_engine::listSubtitleTracks(media, &code);
   if (!code.empty()) {
     setError(errorJson, code, messageFor(code));
     return nullptr;

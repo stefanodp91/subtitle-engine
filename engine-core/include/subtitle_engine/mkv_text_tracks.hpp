@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "subtitle_engine/cue.hpp"
+#include "subtitle_engine/media_source.hpp"
 
 namespace subtitle_engine {
 
@@ -33,6 +34,12 @@ std::vector<TextTrack> listTextTracks(const std::string& path, std::string* erro
 /// Every subtitle track, text or image, in file order: the order in which
 /// players number their subtitle tracks. errorCode: io_error, not_matroska.
 std::vector<TextTrack> listSubtitleTracks(const std::string& path, std::string* errorCode);
+
+/// The same from a MediaSource (a stream, a download still running), reading the header only,
+/// up to the first cluster's ID. Bytes not there yet are not waited for: a read that waits or
+/// fails before the header's end is an error, never a shorter list. errorCode: bytes_not_there,
+/// io_error, not_matroska.
+std::vector<TextTrack> listSubtitleTracks(MediaSource& source, std::string* errorCode);
 
 /// Reads the whole file, skipping every block of the other tracks.
 /// errorCode: io_error, not_matroska, track_not_found, not_text_track.

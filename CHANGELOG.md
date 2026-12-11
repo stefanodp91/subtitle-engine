@@ -6,6 +6,24 @@ All notable changes to subtitle-engine are documented in this file. The format f
 (`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`); the versions in between were numbered on `develop` and went out with the
 next release.
 
+## Unreleased
+
+### Added
+
+- `se_media_subtitle_tracks`: the subtitle tracks of a Matroska film read through an `se_media_source` (a
+  stream, a download still running), the same list as `se_mkv_subtitle_tracks` gives for a path. It reads the
+  header only, up to the first cluster's ID, and never waits: a read that answers `SE_READ_WAIT` before the
+  header's end gives `bytes_not_there`, a failed one `io_error`, never a shorter list.
+
+### Changed
+
+- The Matroska reader reads through a `MediaSource` (a file is one), with a 64 KB buffer. A path whose header
+  cannot be read to its end now gives `io_error` instead of the tracks read so far.
+- The bytes of an element are kept as they are read, never sized up front from the size it declares: a damaged
+  file or a stream of unknown size no longer allocates what an element only claims.
+- A codec ID, a language, a track's name or header-stripping bytes longer than 4 KB are left out instead of
+  read into memory.
+
 ## 0.6.3 - 2026-12-11
 
 ### Changed

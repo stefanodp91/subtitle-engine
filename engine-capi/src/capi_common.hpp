@@ -32,6 +32,7 @@ inline const char* messageFor(const std::string& code) {
   if (code == "model_load_failed") return "could not load the model files";
   if (code == "io_error") return "could not read the media";
   if (code == "not_matroska") return "the file is not a Matroska file";
+  if (code == "bytes_not_there") return "the bytes of the media are not there yet";
   if (code == "track_not_found") return "no track with that number";
   if (code == "not_text_track") return "the track is not a text subtitle track";
   if (code == "corrupt_data") return "the data is damaged or incomplete";
