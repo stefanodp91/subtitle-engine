@@ -1,0 +1,80 @@
+diff --git a/inference/src/translator/logging.h b/inference/src/translator/logging.h
+index ff7f767d..798139c3 100644
+--- a/inference/src/translator/logging.h
++++ b/inference/src/translator/logging.h
+@@ -1,3 +1,5 @@
++#include <mutex>
++
+ #include "marian-fork/src/3rd_party/spdlog/spdlog.h"
+ #include "common/logging.h"
+ 
+@@ -16,12 +18,27 @@ class Logger {
+     }
+   };
+ 
+-  Logger(const Config &config) : marianLoggers_(createLoggers()) {
++  // Every service of the process shares Marian's loggers: spdlog keeps them by name in one registry, so a
++  // second set would clash with the first while both services are alive.
++  Logger(const Config &config) {
+     // We are manually creating loggers, because this is usually created in marian as a side-effect of
+     // config-parsing.
+-    for (auto &logger : marianLoggers_) {
+-      setLoggingLevel(*logger, config.level);
++    Shared &shared = sharedLoggers();
++    std::lock_guard<std::mutex> guard(shared.lock);
++    if (shared.users == 0) {
++      try {
++        shared.loggers = createLoggers();
++      } catch (...) {
++        // A set half made would refuse every later service.
++        spdlog::drop("general");
++        spdlog::drop("valid");
++        throw;
++      }
++      for (auto &logger : shared.loggers) {
++        setLoggingLevel(*logger, config.level);
++      }
+     }
++    ++shared.users;
+   }
+ 
+   // Taken from
+@@ -49,14 +66,16 @@ class Logger {
+   }
+ 
+   ~Logger() {
+-    // We need to manually destroy the loggers, as marian doesn't do
+-    // that but will complain when a new marian::Config tries to
+-    // initialise loggers with the same name.
+-    for (auto &logger : marianLoggers_) {
++    // The last service out drops the loggers, so that a later one can create them again.
++    Shared &shared = sharedLoggers();
++    std::lock_guard<std::mutex> guard(shared.lock);
++    if (--shared.users > 0) return;
++    for (auto &logger : shared.loggers) {
+       if (logger) {
+         spdlog::drop(logger->name());
+       }
+     }
++    shared.loggers.clear();
+   }
+ 
+   // Explicit destructor above is an indicator we should not allow this class to copy-construct.
+@@ -65,7 +84,16 @@ class Logger {
+ 
+  private:
+   using MarianLogger = std::shared_ptr<spdlog::logger>;
+-  std::vector<MarianLogger> marianLoggers_;
++  struct Shared {
++    std::mutex lock;
++    size_t users = 0;
++    std::vector<MarianLogger> loggers;
++  };
++  // Allocated once and never freed: no static destructor drops loggers at exit while a service is alive.
++  static Shared &sharedLoggers() {
++    static Shared *shared = new Shared();
++    return *shared;
++  }
+ };
+ }  // namespace bergamot
+ }  // namespace marian
