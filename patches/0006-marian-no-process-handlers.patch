@@ -1,0 +1,54 @@
+diff --git a/inference/marian-fork/src/common/logging.cpp b/inference/marian-fork/src/common/logging.cpp
+index c21cf420..2887a3f7 100644
+--- a/inference/marian-fork/src/common/logging.cpp
++++ b/inference/marian-fork/src/common/logging.cpp
+@@ -64,7 +64,6 @@ bool setLoggingLevel(spdlog::logger& logger, std::string const level) {
+   return true;
+ }
+ 
+-static void setErrorHandlers();
+ std::vector<Logger> createLoggers(const marian::Config* config) {
+   std::vector<std::string> generalLogs;
+   std::vector<std::string> validLogs;
+@@ -105,39 +104,11 @@ std::vector<Logger> createLoggers(const marian::Config* config) {
+     tzset();
+   }
+ 
+-  setErrorHandlers();
++  // No process-wide handlers: a library inside an app leaves the terminate handler and the signals to
++  // the app (Marian's command-line programs installed them here).
+   return loggers;
+ }
+ 
+-static void unhandledException() {
+-  if(std::current_exception()) {
+-    try {
+-      throw;  // rethrow so that we can get access to what()
+-    } catch(const std::exception& e) {
+-      ABORT("Unhandled exception of type '{}': {}", typeid(e).name(), e.what());
+-    } catch(...) {
+-      ABORT("Unhandled exception");
+-    }
+-  } else {
+-    std::abort();
+-  }
+-}
+-
+-static void setErrorHandlers() {
+-  // call stack for unhandled exceptions
+-  std::set_terminate(unhandledException);
+-#ifdef __unix__
+-  // catch segfaults
+-  struct sigaction sa = {};
+-  sigemptyset(&sa.sa_mask);
+-  sa.sa_flags = SA_SIGINFO;
+-  sa.sa_sigaction = [](int /*signal*/, siginfo_t*, void*) { ABORT("Segmentation fault"); };
+-  sigaction(SIGSEGV, &sa, NULL);
+-  sa.sa_sigaction = [](int /*signal*/, siginfo_t*, void*) { ABORT("Floating-point exception"); };
+-  sigaction(SIGFPE, &sa, NULL);
+-#endif
+-}
+-
+ // modify the log pattern for the "general" logger to include the MPI rank
+ // This is called upon initializing MPI. It is needed to associated error messages to ranks.
+ void switchtoMultinodeLogging(std::string nodeIdStr) {
