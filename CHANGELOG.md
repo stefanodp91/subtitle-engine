@@ -3,8 +3,15 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.6.3 - 2026-12-11
+
+### Changed
+
+- The documentation says that the engine installs no process-wide handlers: the README, and the comments of
+  `Translator::open` and `se_translator_open`. The code is the same as 0.6.2.
 
 ## 0.6.2 - 2026-12-11
 
