@@ -3,8 +3,16 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.6.1 - 2026-12-11
+
+### Fixed
+
+- More than one translator open at once: the second failed with `model_load_failed`, because each translator
+  registered Marian's loggers under the same names. The translators of a process now share them (patch
+  `0005-bergamot-shared-loggers`), and translators open and translate from several threads at once.
 
 ## 0.6.0 - 2026-12-09
 
