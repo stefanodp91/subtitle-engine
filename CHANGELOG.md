@@ -19,6 +19,8 @@ next release.
 
 - The Matroska reader reads through a `MediaSource` (a file is one), with a 64 KB buffer. A path whose header
   cannot be read to its end now gives `io_error` instead of the tracks read so far.
+- The bytes of an element are kept as they are read, never sized up front from the size it declares: a damaged
+  file or a stream of unknown size no longer allocates what an element only claims.
 
 ## 0.6.3 - 2026-12-11
 

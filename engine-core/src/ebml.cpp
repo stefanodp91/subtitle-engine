@@ -83,13 +83,15 @@ bool EbmlReader::readSize(uint64_t* size, bool* unknown) {
 
 bool EbmlReader::readBytes(uint64_t count, std::string* out) {
   if (pos_ > size_ || count > static_cast<uint64_t>(size_ - pos_)) return false;
-  out->resize(count);
+  // Appended as the bytes come, never sized from the declared count: a size an element only
+  // claims (a damaged file, a stream of unknown size) allocates nothing ahead of the data.
+  out->clear();
   for (uint64_t done = 0; done < count;) {
     const bool inBuffer = pos_ >= bufferAt_ && pos_ < bufferAt_ + static_cast<int64_t>(buffer_.size());
     if (!inBuffer && !fill()) return false;
     const size_t from = static_cast<size_t>(pos_ - bufferAt_);
     const size_t take = static_cast<size_t>(std::min<uint64_t>(count - done, buffer_.size() - from));
-    std::copy_n(buffer_.begin() + static_cast<std::ptrdiff_t>(from), take, out->begin() + static_cast<std::ptrdiff_t>(done));
+    out->append(reinterpret_cast<const char*>(buffer_.data()) + from, take);
     done += take;
     pos_ += static_cast<int64_t>(take);
   }

@@ -2,6 +2,7 @@
 // download still running, where missing bytes answer kWait (or fail).
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -91,4 +92,38 @@ TEST(MkvSource, ANonMatroskaSourceSaysSo) {
   std::string error;
   EXPECT_TRUE(listSubtitleTracks(source, &error).empty());
   EXPECT_EQ(error, "not_matroska");
+}
+
+namespace {
+
+// Bytes in memory of an unknown size, as a stream that does not say it.
+class MemorySource : public MediaSource {
+ public:
+  explicit MemorySource(std::string bytes) : bytes_(std::move(bytes)) {}
+  ReadResult read(uint64_t offset, uint8_t* buffer, size_t length) override {
+    if (offset >= bytes_.size()) return {ReadStatus::kEnd, 0};
+    const size_t n = std::min(length, bytes_.size() - static_cast<size_t>(offset));
+    std::copy_n(bytes_.data() + offset, n, buffer);
+    return {ReadStatus::kData, n};
+  }
+  int64_t size() const override { return -1; }
+
+ private:
+  std::string bytes_;
+};
+
+}  // namespace
+
+TEST(MkvSource, AHugeDeclaredSizeAllocatesNothingAhead) {
+  // EBML header, a segment of unknown size, Tracks with one entry whose Name says 2^48 bytes.
+  const std::string ebml("\x1A\x45\xDF\xA3\x80", 5);
+  const std::string segment("\x18\x53\x80\x67\x01\xFF\xFF\xFF\xFF\xFF\xFF\xFF", 12);
+  const std::string name("\x53\x6E\x01\x01\x00\x00\x00\x00\x00\x00", 10);
+  const std::string entry = std::string("\xAE\x8A", 2) + name;
+  const std::string tracks = std::string("\x16\x54\xAE\x6B\x8C", 5) + entry;
+  MemorySource source(ebml + segment + tracks + "abc");
+  std::string error;
+  std::vector<TextTrack> out;
+  EXPECT_NO_THROW(out = listSubtitleTracks(source, &error));
+  EXPECT_TRUE(out.empty());
 }
