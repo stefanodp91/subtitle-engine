@@ -43,7 +43,7 @@ build/mac-release/tools/se_cli listen --listener <json> --spec <json> --input <v
   [--from-ms N] [--seconds S] [--bytes-per-sec B] [--srt out.srt] [--stats out.jsonl]   # subtitles from the audio; cues only in --srt
 ```
 
-Android: `arm64-v8a` (FFmpeg is built for it only), `android-29`, NDK `28.2.13676358`, `c++_static`. The library exports only the `se_*` functions; `libavformat.so`, `libavcodec.so`, `libavutil.so` and `libswresample.so` go next to it.
+Android: `arm64-v8a` (FFmpeg is built for it only), `android-29`, NDK `28.2.13676358`, `c++_static`. The library exports only the `se_*` functions; `libavformat.so`, `libavcodec.so`, `libavutil.so` and `libswresample.so` go next to it. The library installs no process-wide handlers: the terminate handler and the signal handlers (`SIGSEGV`, `SIGFPE`) stay the app's, so a crash elsewhere in the app is reported where it happens.
 
 FFmpeg is built by `scripts/build_ffmpeg.sh` as shared libraries, LGPL 2.1 only (no `--enable-gpl`, no `--enable-nonfree`: the script stops if the configuration has them), without network, programs or video: `--disable-everything --disable-programs --disable-doc --disable-network --disable-avdevice --disable-swscale --disable-avfilter --enable-shared --disable-static --enable-protocol=file`, the demuxers `matroska,mov,avi,mpegts`, the decoders `aac,ac3,eac3,dca,truehd,opus,mp3,flac,vorbis,pcm_s16le,pcm_s24le` and their parsers. The engine never opens a file itself: the film reaches FFmpeg through the caller's `MediaSource`, and FFmpeg's log is off.
 
