@@ -127,3 +127,31 @@ TEST(MkvSource, AHugeDeclaredSizeAllocatesNothingAhead) {
   EXPECT_NO_THROW(out = listSubtitleTracks(source, &error));
   EXPECT_TRUE(out.empty());
 }
+
+namespace {
+
+// An EBML element: its ID, its size on 8 bytes, its data.
+std::string element(const std::string& id, const std::string& data) {
+  std::string size(8, '\0');
+  size[0] = '\x01';
+  for (int i = 0; i < 7; ++i) size[7 - i] = static_cast<char>((data.size() >> (8 * i)) & 0xFF);
+  return id + size + data;
+}
+
+}  // namespace
+
+TEST(MkvSource, AnOverlongHeaderStringIsLeftOut) {
+  const std::string ebml("\x1A\x45\xDF\xA3\x80", 5);
+  const std::string entry = element(std::string("\xAE", 1),
+                                    element(std::string("\xD7", 1), std::string("\x01", 1)) +
+                                        element(std::string("\x83", 1), std::string("\x11", 1)) +
+                                        element(std::string("\x86", 1), "S_TEXT/UTF8") +
+                                        element(std::string("\x53\x6E", 2), std::string(100 * 1024, 'x')));
+  const std::string segment = element(std::string("\x18\x53\x80\x67", 4), element(kTracksId, entry) + kClusterId);
+  MemorySource source(ebml + segment);
+  std::string error;
+  const auto tracks = listSubtitleTracks(source, &error);
+  ASSERT_EQ(tracks.size(), 1u) << error;
+  EXPECT_EQ(tracks[0].codec, "S_TEXT/UTF8");
+  EXPECT_EQ(tracks[0].name, "");
+}

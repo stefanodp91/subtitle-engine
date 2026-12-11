@@ -29,6 +29,14 @@ constexpr uint32_t kEbml = 0x1A45DFA3, kSegment = 0x18538067, kInfo = 0x1549A966
 constexpr uint64_t kSubtitleTrackType = 0x11;
 // A subtitle block never needs more than this once decompressed.
 constexpr size_t kMaxBlockBytes = 1 << 20;
+// A codec ID, a language, a track's name or the bytes a header stripping puts back are a few
+// bytes: one longer than this (a damaged or hostile file) is left out instead of read into memory.
+constexpr uint64_t kMaxHeaderStringBytes = 4096;
+
+// The string of an element of size bytes, unless it is longer than kMaxHeaderStringBytes.
+void readHeaderString(EbmlReader& r, uint64_t size, std::string* out) {
+  if (size <= kMaxHeaderStringBytes) r.readBytes(size, out);
+}
 
 struct TrackInfo {
   TextTrack track;
@@ -76,7 +84,7 @@ void parseContentEncodings(EbmlReader& r, int64_t end, ContentEncoding* out) {
                       : algo == 0 ? ContentEncoding::Kind::Zlib
                                   : ContentEncoding::Kind::None;
         } else if (pid == kContentCompSettings) {
-          r.readBytes(psize, &out->strippedBytes);
+          readHeaderString(r, psize, &out->strippedBytes);
         }
         return true;
       });
@@ -94,10 +102,10 @@ TrackInfo parseTrackEntry(EbmlReader& r, int64_t end) {
     switch (id) {
       case kTrackNumber: if (r.readUInt(size, &v)) info.track.number = v; break;
       case kTrackType: if (r.readUInt(size, &v)) info.type = v; break;
-      case kCodecId: r.readBytes(size, &info.track.codec); break;
-      case kLanguage: r.readBytes(size, &info.track.language); break;
-      case kLanguageBcp47: r.readBytes(size, &info.track.languageBcp47); break;
-      case kName: r.readBytes(size, &info.track.name); break;
+      case kCodecId: readHeaderString(r, size, &info.track.codec); break;
+      case kLanguage: readHeaderString(r, size, &info.track.language); break;
+      case kLanguageBcp47: readHeaderString(r, size, &info.track.languageBcp47); break;
+      case kName: readHeaderString(r, size, &info.track.name); break;
       case kFlagDefault: if (r.readUInt(size, &v)) info.track.isDefault = v != 0; break;
       case kFlagForced: if (r.readUInt(size, &v)) info.track.isForced = v != 0; break;
       case kFlagHearingImpaired: if (r.readUInt(size, &v)) info.track.hearingImpaired = v != 0; break;

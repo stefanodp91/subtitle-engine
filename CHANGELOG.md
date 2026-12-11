@@ -21,6 +21,8 @@ next release.
   cannot be read to its end now gives `io_error` instead of the tracks read so far.
 - The bytes of an element are kept as they are read, never sized up front from the size it declares: a damaged
   file or a stream of unknown size no longer allocates what an element only claims.
+- A codec ID, a language, a track's name or header-stripping bytes longer than 4 KB are left out instead of
+  read into memory.
 
 ## 0.6.3 - 2026-12-11
 
