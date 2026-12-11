@@ -1,6 +1,7 @@
 #include "subtitle_engine/translator.hpp"
 
 #include <fstream>
+#include <mutex>
 #include <regex>
 #include <sstream>
 #include <string_view>
@@ -96,9 +97,12 @@ std::unique_ptr<Translator> Translator::open(const TranslatorSpec& spec, std::st
       return nullptr;
     }
   }
-  marian::setThrowExceptionOnAbort(true);
-  auto impl = std::make_unique<Impl>();
+  // A process-wide flag of Marian: set once, so that translators opened from several threads do not race on it.
+  static std::once_flag throwOnAbort;
+  std::call_once(throwOnAbort, [] { marian::setThrowExceptionOnAbort(true); });
+  std::unique_ptr<Impl> impl;
   try {
+    impl = std::make_unique<Impl>();
     for (const auto& files : spec.models) {
       auto options = bergamot::parseOptionsFromString(configYaml(files, spec.workspaceMb), /*validate=*/false);
       impl->models.push_back(std::make_shared<bergamot::TranslationModel>(options));

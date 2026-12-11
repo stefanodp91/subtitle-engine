@@ -2,7 +2,7 @@
 
 An engine for subtitles: it translates subtitle lines on the device, offline, with the Firefox Translations models, reads the text tracks inside Matroska (MKV) files, reads a film's audio through a read function of its caller (FFmpeg, audio only), and keeps a catalog of the models it works with, checking and installing them on disk. Built for apps: a C interface with JSON data, and a Dart package that drives it from a dedicated isolate.
 
-Version `0.6.0` ([changes by version](CHANGELOG.md)). License: [Mozilla Public License 2.0](LICENSE), the same as Mozilla's translation engine it builds on.
+Version `0.6.1` ([changes by version](CHANGELOG.md)). License: [Mozilla Public License 2.0](LICENSE), the same as Mozilla's translation engine it builds on.
 
 ## Layout
 
@@ -53,7 +53,7 @@ Every string the engine returns, errors included, is freed with `se_free`. Error
 
 | Function | Input | Output |
 |---|---|---|
-| `se_version()` | | `"0.6.0"` |
+| `se_version()` | | `"0.6.1"` |
 | `se_translator_open(spec_json, &err)` | `{"models":[{"model","vocab","lex"}],"workspace_mb":128}`, one or two models; a model with separate vocabularies adds `"target_vocab"` (`"vocab"` is then the source one) | a translator, or `NULL` with `invalid_argument` / `model_load_failed` |
 | `se_translate(t, lines_json, &err)` | an array of strings, with `<i>…</i>` and `\n` | an array of the same length; lines without visible text come back unchanged; a sentence written twice by the model comes back once |
 | `se_translator_close(t)` | | |
@@ -118,6 +118,7 @@ On disk each model lives in `<models dir>/<id>/`, with its files and an `install
 | `0002-sentencepiece-constexpr` | A `constexpr` that newer compilers reject, in a sentencepiece file used only for training |
 | `0003-zlib-apple-guard` | Marian's bundled zlib mistakes macOS for classic Mac OS and redefines `fdopen` |
 | `0004-ssplit-pcre2-local-tarball` | PCRE2 from the tarball already downloaded and checked, never during the build; `CMAKE_POLICY_VERSION_MINIMUM` for its build |
+| `0005-bergamot-shared-loggers` | Each translation service registered Marian's loggers under fixed names, so a second translator open at the same time failed: the services of a process now share one set, dropped when the last one closes |
 | `whisper/0001-dtw-short-step` | A decoding step that moved less than the median filter is wide aborted the program in the word timing (DTW): its tokens keep no alignment time instead |
 | `whisper/0002-dtw-last-segment` | The word timing read past the last segment after its last token |
 | `whisper/0003-abort-inside-graphs` | The caller's abort callback reaches the computation graphs, so a long encoder pass stops when asked, not at its end |

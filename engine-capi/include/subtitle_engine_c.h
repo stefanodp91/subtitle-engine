@@ -25,7 +25,8 @@ typedef struct se_translator se_translator;
 /* spec_json: {"models":[{"model":"…","vocab":"…","lex":"…"}],"workspace_mb":128}
  * with one or two models; a model with separate vocabularies adds
  * "target_vocab" (then "vocab" is the source one). Returns NULL on failure and sets *error_json to
- * {"code":"invalid_argument"|"model_load_failed","message":"…"}. */
+ * {"code":"invalid_argument"|"model_load_failed","message":"…"}. Several translators may be open at
+ * once, from different threads; one translator is used by one thread at a time. */
 SE_API se_translator* se_translator_open(const char* spec_json, char** error_json);
 
 /* lines_json: a JSON array of strings (may contain <i>…</i> and \n).

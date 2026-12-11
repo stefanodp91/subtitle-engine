@@ -27,7 +27,9 @@ struct TranslatorSpec {
 class Translator : public TextTranslator {
  public:
   /// Loads the models; on failure returns null and sets errorCode to
-  /// "invalid_argument" or "model_load_failed".
+  /// "invalid_argument" or "model_load_failed". Several translators may be open
+  /// at once, and opened and used from different threads; one translator is used
+  /// by one thread at a time.
   static std::unique_ptr<Translator> open(const TranslatorSpec& spec, std::string* errorCode);
 
   /// Translates each line, keeping count and order. Lines may carry <i>…</i>

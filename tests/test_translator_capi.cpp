@@ -72,3 +72,18 @@ TEST(TranslatorCapi, AcceptsTargetVocab) {
   EXPECT_EQ(takeJson(out).size(), 1u);
   se_translator_close(t);
 }
+
+TEST(TranslatorCapi, OpensTwoAtOnce) {
+  char* error = nullptr;
+  se_translator* enit = se_translator_open(specFor({"enit"}).c_str(), &error);
+  ASSERT_NE(enit, nullptr) << (error ? error : "");
+  se_translator* esen = se_translator_open(specFor({"esen"}).c_str(), &error);
+  EXPECT_NE(esen, nullptr) << (error ? takeJson(error).dump() : "");
+  if (esen) {
+    char* out = se_translate(esen, R"(["¿Dónde está la estación de tren?"])", &error);
+    ASSERT_NE(out, nullptr) << (error ? error : "");
+    EXPECT_NE(takeJson(out)[0].get<std::string>().find("station"), std::string::npos);
+    se_translator_close(esen);
+  }
+  se_translator_close(enit);
+}
