@@ -2,7 +2,7 @@
 
 An engine for subtitles: it translates subtitle lines on the device, offline, with the Firefox Translations models, reads the text tracks inside Matroska (MKV) files, reads a film's audio through a read function of its caller (FFmpeg, audio only), and keeps a catalog of the models it works with, checking and installing them on disk. Built for apps: a C interface with JSON data, and a Dart package that drives it from a dedicated isolate.
 
-Version `0.6.2` ([changes by version](CHANGELOG.md)). License: [Mozilla Public License 2.0](LICENSE), the same as Mozilla's translation engine it builds on.
+Version `0.6.3` ([changes by version](CHANGELOG.md)). License: [Mozilla Public License 2.0](LICENSE), the same as Mozilla's translation engine it builds on.
 
 ## Layout
 
@@ -43,7 +43,7 @@ build/mac-release/tools/se_cli listen --listener <json> --spec <json> --input <v
   [--from-ms N] [--seconds S] [--bytes-per-sec B] [--srt out.srt] [--stats out.jsonl]   # subtitles from the audio; cues only in --srt
 ```
 
-Android: `arm64-v8a` (FFmpeg is built for it only), `android-29`, NDK `28.2.13676358`, `c++_static`. The library exports only the `se_*` functions; `libavformat.so`, `libavcodec.so`, `libavutil.so` and `libswresample.so` go next to it.
+Android: `arm64-v8a` (FFmpeg is built for it only), `android-29`, NDK `28.2.13676358`, `c++_static`. The library exports only the `se_*` functions; `libavformat.so`, `libavcodec.so`, `libavutil.so` and `libswresample.so` go next to it. The library installs no process-wide handlers: the terminate handler and the signal handlers (`SIGSEGV`, `SIGFPE`) stay the app's, so a crash elsewhere in the app is reported where it happens.
 
 FFmpeg is built by `scripts/build_ffmpeg.sh` as shared libraries, LGPL 2.1 only (no `--enable-gpl`, no `--enable-nonfree`: the script stops if the configuration has them), without network, programs or video: `--disable-everything --disable-programs --disable-doc --disable-network --disable-avdevice --disable-swscale --disable-avfilter --enable-shared --disable-static --enable-protocol=file`, the demuxers `matroska,mov,avi,mpegts`, the decoders `aac,ac3,eac3,dca,truehd,opus,mp3,flac,vorbis,pcm_s16le,pcm_s24le` and their parsers. The engine never opens a file itself: the film reaches FFmpeg through the caller's `MediaSource`, and FFmpeg's log is off.
 
@@ -53,7 +53,7 @@ Every string the engine returns, errors included, is freed with `se_free`. Error
 
 | Function | Input | Output |
 |---|---|---|
-| `se_version()` | | `"0.6.2"` |
+| `se_version()` | | `"0.6.3"` |
 | `se_translator_open(spec_json, &err)` | `{"models":[{"model","vocab","lex"}],"workspace_mb":128}`, one or two models; a model with separate vocabularies adds `"target_vocab"` (`"vocab"` is then the source one) | a translator, or `NULL` with `invalid_argument` / `model_load_failed` |
 | `se_translate(t, lines_json, &err)` | an array of strings, with `<i>…</i>` and `\n` | an array of the same length; lines without visible text come back unchanged; a sentence written twice by the model comes back once |
 | `se_translator_close(t)` | | |
