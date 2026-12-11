@@ -77,6 +77,15 @@ typedef struct se_media_source {
   long long size;
 } se_media_source;
 
+/* The subtitle tracks of a Matroska film read through source (a stream, a download still
+ * running), as se_mkv_subtitle_tracks gives them for a path: the header only, up to the first
+ * cluster, so nothing near the end of the film is asked for. Bytes not there yet are not
+ * waited for: a read that answers SE_READ_WAIT before the header's end gives NULL with code
+ * bytes_not_there (ask again once more of the film is there), never a shorter list. The read
+ * function is called on the calling thread only, and not after the call returns. NULL with code
+ * invalid_argument, bytes_not_there, io_error or not_matroska. */
+SE_API char* se_media_subtitle_tracks(const se_media_source* source, char** error_json);
+
 enum { SE_STAGE_AUDIO = 0, SE_STAGE_LISTENING = 1, SE_STAGE_TRANSLATING = 2 };
 /* The progress of a step: its stage and the fraction of the step done (0 to 1, never decreasing). */
 typedef void (*se_progress_fn)(void* opaque, int stage, double fraction);
