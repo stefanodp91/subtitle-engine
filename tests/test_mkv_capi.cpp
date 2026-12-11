@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -98,4 +100,52 @@ TEST(MkvCapi, ListsAllSubtitleTracks) {
   EXPECT_FALSE(t[0]["text"].get<bool>());
   EXPECT_TRUE(t[1]["text"].get<bool>());
   EXPECT_EQ(t[1]["codec"], "S_TEXT/UTF8");
+}
+
+namespace {
+
+// The caller's read function over a file, as the service's stream would be: only
+// the first `limit` bytes are there, the rest answers SE_READ_WAIT.
+struct LimitedFile {
+  std::FILE* file;
+  long long size;
+  long long limit;
+};
+
+long long readLimited(void* opaque, unsigned long long offset, unsigned char* buffer, unsigned long long length) {
+  auto* f = static_cast<LimitedFile*>(opaque);
+  const long long at = static_cast<long long>(offset);
+  if (at >= f->size) return SE_READ_END;
+  if (at >= f->limit) return SE_READ_WAIT;
+  const long long want = std::min(static_cast<long long>(length), f->limit - at);
+  std::fseek(f->file, static_cast<long>(at), SEEK_SET);
+  const size_t got = std::fread(buffer, 1, static_cast<size_t>(want), f->file);
+  return got > 0 ? static_cast<long long>(got) : SE_READ_ERROR;
+}
+
+}  // namespace
+
+TEST(MkvCapi, ListsTheTracksOfASource) {
+  LimitedFile f{std::fopen(fixture("subs_mixed.mkv").c_str(), "rb"), 0, 0};
+  ASSERT_NE(f.file, nullptr);
+  std::fseek(f.file, 0, SEEK_END);
+  f.size = f.limit = std::ftell(f.file);
+  se_media_source source{&f, readLimited, f.size};
+  char* error = nullptr;
+  char* out = se_media_subtitle_tracks(&source, &error);
+  ASSERT_NE(out, nullptr) << (error ? error : "");
+  char* fromPath = se_mkv_subtitle_tracks(fixture("subs_mixed.mkv").c_str(), &error);
+  EXPECT_EQ(take(out), take(fromPath));
+  f.limit = 16;
+  EXPECT_EQ(se_media_subtitle_tracks(&source, &error), nullptr);
+  ASSERT_NE(error, nullptr);
+  EXPECT_EQ(take(error)["code"], "bytes_not_there");
+  std::fclose(f.file);
+}
+
+TEST(MkvCapi, RefusesANullSource) {
+  char* error = nullptr;
+  EXPECT_EQ(se_media_subtitle_tracks(nullptr, &error), nullptr);
+  ASSERT_NE(error, nullptr);
+  EXPECT_EQ(take(error)["code"], "invalid_argument");
 }

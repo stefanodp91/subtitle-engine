@@ -1,23 +1,48 @@
 #include "ebml.hpp"
 
+#include <algorithm>
+#include <limits>
+
 namespace subtitle_engine {
 
-EbmlReader::EbmlReader(FILE* file) : file_(file) {
-  fseeko(file_, 0, SEEK_END);
-  size_ = ftello(file_);
-  fseeko(file_, 0, SEEK_SET);
+EbmlReader::EbmlReader(MediaSource& source) : source_(source) {
+  const int64_t whole = source_.size();
+  size_ = whole >= 0 ? whole : std::numeric_limits<int64_t>::max();
 }
 
 bool EbmlReader::seek(int64_t to) {
-  if (to < 0 || to > size_ || fseeko(file_, to, SEEK_SET) != 0) return false;
+  if (to < 0 || to > size_) return false;
   pos_ = to;
   return true;
 }
 
+bool EbmlReader::fill() {
+  if (waited_ || failed_ || pos_ >= size_) return false;
+  buffer_.resize(kBufferBytes);
+  const ReadResult r = source_.read(static_cast<uint64_t>(pos_), buffer_.data(), buffer_.size());
+  switch (r.status) {
+    case ReadStatus::kData:
+      if (r.bytes == 0) break;
+      buffer_.resize(r.bytes);
+      bufferAt_ = pos_;
+      return true;
+    case ReadStatus::kEnd:
+      break;
+    case ReadStatus::kWait:
+      waited_ = true;
+      break;
+    case ReadStatus::kError:
+      failed_ = true;
+      break;
+  }
+  buffer_.clear();
+  return false;
+}
+
 bool EbmlReader::readByte(uint8_t* b) {
-  int c = fgetc(file_);
-  if (c == EOF) return false;
-  *b = static_cast<uint8_t>(c);
+  const bool inBuffer = pos_ >= bufferAt_ && pos_ < bufferAt_ + static_cast<int64_t>(buffer_.size());
+  if (!inBuffer && !fill()) return false;
+  *b = buffer_[static_cast<size_t>(pos_ - bufferAt_)];
   ++pos_;
   return true;
 }
@@ -59,8 +84,15 @@ bool EbmlReader::readSize(uint64_t* size, bool* unknown) {
 bool EbmlReader::readBytes(uint64_t count, std::string* out) {
   if (pos_ > size_ || count > static_cast<uint64_t>(size_ - pos_)) return false;
   out->resize(count);
-  if (count && fread(&(*out)[0], 1, count, file_) != count) return false;
-  pos_ += static_cast<int64_t>(count);
+  for (uint64_t done = 0; done < count;) {
+    const bool inBuffer = pos_ >= bufferAt_ && pos_ < bufferAt_ + static_cast<int64_t>(buffer_.size());
+    if (!inBuffer && !fill()) return false;
+    const size_t from = static_cast<size_t>(pos_ - bufferAt_);
+    const size_t take = static_cast<size_t>(std::min<uint64_t>(count - done, buffer_.size() - from));
+    std::copy_n(buffer_.begin() + static_cast<std::ptrdiff_t>(from), take, out->begin() + static_cast<std::ptrdiff_t>(done));
+    done += take;
+    pos_ += static_cast<int64_t>(take);
+  }
   return true;
 }
 
