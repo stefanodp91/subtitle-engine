@@ -3,8 +3,18 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.6.2 - 2026-12-11
+
+### Fixed
+
+- The first translator no longer takes the process's handlers: Marian set its own terminate handler and, on
+  Linux and Android, handlers of `SIGSEGV` and `SIGFPE` that logged, then threw from inside the signal handler.
+  A crash anywhere in the app's process went through them, and could hang or be reported in the wrong place.
+  Patch `0006-marian-no-process-handlers` drops them; the engine's own errors stay exceptions that the C API
+  catches.
 
 ## 0.6.1 - 2026-12-11
 
