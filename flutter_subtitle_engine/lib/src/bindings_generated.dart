@@ -47,7 +47,9 @@ class SubtitleEngineBindings {
   /// spec_json: {"models":[{"model":"…","vocab":"…","lex":"…"}],"workspace_mb":128}
   /// with one or two models; a model with separate vocabularies adds
   /// "target_vocab" (then "vocab" is the source one). Returns NULL on failure and sets *error_json to
-  /// {"code":"invalid_argument"|"model_load_failed","message":"…"}.
+  /// {"code":"invalid_argument"|"model_load_failed","message":"…"}. Several translators may be open at
+  /// once, from different threads; one translator is used by one thread at a time. Opening one leaves
+  /// the process's terminate handler and signal handlers to the caller: the engine installs none.
   ffi.Pointer<se_translator> se_translator_open(
     ffi.Pointer<ffi.Char> spec_json,
     ffi.Pointer<ffi.Pointer<ffi.Char>> error_json,
@@ -232,6 +234,37 @@ class SubtitleEngineBindings {
         )
       >();
 
+  /// The subtitle tracks of a Matroska film read through source (a stream, a download still
+  /// running), as se_mkv_subtitle_tracks gives them for a path: the header only, up to the first
+  /// cluster, so nothing near the end of the film is asked for. Bytes not there yet are not
+  /// waited for: a read that answers SE_READ_WAIT before the header's end gives NULL with code
+  /// bytes_not_there (ask again once more of the film is there), never a shorter list. The read
+  /// function is called on the calling thread only, and not after the call returns. NULL with code
+  /// invalid_argument, bytes_not_there, io_error or not_matroska.
+  ffi.Pointer<ffi.Char> se_media_subtitle_tracks(
+    ffi.Pointer<se_media_source> source,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error_json,
+  ) {
+    return _se_media_subtitle_tracks(source, error_json);
+  }
+
+  late final _se_media_subtitle_tracksPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<se_media_source>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('se_media_subtitle_tracks');
+  late final _se_media_subtitle_tracks = _se_media_subtitle_tracksPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<se_media_source>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
   /// spec_json: {"model":"…","vad":"…","threads":2,"vad_threads":1,"alignment_heads":"small",
   /// "end_pad_ms":500,"moved_min_ms":1000,"start_before_end_ms":200}; alignment_heads: none, base,
   /// small, large_v3_turbo (the model's own). NULL with code invalid_argument or model_load_failed.
@@ -344,7 +377,9 @@ class SubtitleEngineBindings {
 
   /// Blocking: hears, cleans, translates and shapes one piece. Returns
   /// {"status":"cues"|"end_of_media"|"cancelled"|"translator_needed","from_ms":…,"ready_until_ms":…,
-  /// "audio_language":"en","cues":[{"start_ms","end_ms","text"}]}, with "save_ms" (how long the
+  /// "media_ms":…,"audio_language":"en","cues":[{"start_ms","end_ms","text"}]}, where "media_ms" is
+  /// the film's duration from its container, or FFmpeg's estimate from the bitrate, -1 when unknown
+  /// (for a caller's progress); with "save_ms" (how long the
   /// step's save took, the file on the disk included, to a tenth of a millisecond) when the spec has
   /// a store and the step saved, and, when the step heard a piece, "timing":{"wait_ms" (waiting for
   /// the piece: the audio's bytes and the speech detector's probes), "speech_probe_ms" (of which the
