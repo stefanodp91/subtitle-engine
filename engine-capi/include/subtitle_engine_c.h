@@ -125,7 +125,9 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
 
 /* Blocking: hears, cleans, translates and shapes one piece. Returns
  * {"status":"cues"|"end_of_media"|"cancelled"|"translator_needed","from_ms":…,"ready_until_ms":…,
- *  "audio_language":"en","cues":[{"start_ms","end_ms","text"}]}, with "save_ms" (how long the
+ *  "media_ms":…,"audio_language":"en","cues":[{"start_ms","end_ms","text"}]}, where "media_ms" is
+ * the film's duration from its container, or FFmpeg's estimate from the bitrate, -1 when unknown
+ * (for a caller's progress); with "save_ms" (how long the
  * step's save took, the file on the disk included, to a tenth of a millisecond) when the spec has
  * a store and the step saved, and, when the step heard a piece, "timing":{"wait_ms" (waiting for
  * the piece: the audio's bytes and the speech detector's probes), "speech_probe_ms" (of which the

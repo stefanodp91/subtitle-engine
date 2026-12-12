@@ -40,6 +40,9 @@ class AudioReader {
 
   const std::vector<AudioTrack>& tracks() const;
   const AudioTrack& chosen() const;
+  /// The film's duration from its container, or FFmpeg's estimate from the bitrate when the
+  /// container does not say it; -1 when neither is known. For a caller's progress.
+  int64_t durationMs() const;
   /// The next samples start at positionMs, in film time. False when the container cannot seek there.
   bool seek(int64_t positionMs);
   /// Appends the next decoded samples (16 kHz mono) and the film time of the first of them.

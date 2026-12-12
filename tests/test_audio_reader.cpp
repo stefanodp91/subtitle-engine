@@ -66,6 +66,19 @@ TEST(AudioReader, ChannelChangeMidStream) {
   EXPECT_NEAR(static_cast<double>(total), kToneSamples, kToneSamples * 0.01);
 }
 
+// The film's duration, for a caller's progress: the container's, or FFmpeg's estimate from the
+// bitrate when the container does not say it (written to a pipe).
+TEST(AudioReader, KnowsTheFilmDuration) {
+  FileSource indexed(fixture("audio_ac3.mkv"));
+  auto reader = openReader(indexed);
+  ASSERT_TRUE(reader);
+  EXPECT_NEAR(reader->durationMs(), 20000, 50);
+  FileSource piped(fixture("audio_no_cues.mkv"));
+  auto estimated = openReader(piped);
+  ASSERT_TRUE(estimated);
+  EXPECT_GT(estimated->durationMs(), 0);
+}
+
 TEST(AudioReader, ListsTracksAndPicksDefault) {
   FileSource source(fixture("audio_two_tracks.mkv"));
   auto reader = openReader(source);

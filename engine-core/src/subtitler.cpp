@@ -127,6 +127,8 @@ bool Subtitler::Impl::save(const std::vector<Cue>& cues, std::string* errorCode)
   return store->save(s, errorCode);
 }
 
+int64_t Subtitler::mediaMs() const { return impl_->feed->durationMs(); }
+
 Step Subtitler::step() {
   Impl& m = *impl_;
   m.placed = true;
