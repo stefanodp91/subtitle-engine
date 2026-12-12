@@ -57,6 +57,11 @@ TEST_F(SubtitlerTest, FirstPieceIsShort) {
   EXPECT_LE(s.readyUntilMs - s.fromMs, 8000);
 }
 
+TEST_F(SubtitlerTest, KnowsTheFilmDuration) {
+  auto sub = openSubtitler(rec, source, spec());
+  EXPECT_NEAR(sub->mediaMs(), 120000, 50);
+}
+
 TEST_F(SubtitlerTest, FirstPieceHeardOnce) {
   auto sub = openSubtitler(rec, source, spec());
   sub->setTranslator(&translator);

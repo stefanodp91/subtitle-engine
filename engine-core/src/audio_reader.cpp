@@ -38,6 +38,7 @@ struct AudioReader::Impl {
   std::vector<AudioTrack> tracks;
   size_t chosen = 0;
   int64_t trimMs = -1;      // after a seek: the samples before this film time are dropped
+  int64_t durationMs = -1;  // the film's, read once at open: pull() runs on another thread
   int64_t nextMs = 0;       // the film time after the last sample given
   bool flushed = false;     // the decoder drained at the end of the media
   std::string lastError;
@@ -203,6 +204,7 @@ std::unique_ptr<AudioReader> AudioReader::open(MediaSource& source, AudioReaderO
     *errorCode = "unsupported_codec";
     return nullptr;
   }
+  impl->durationMs = impl->format->duration > 0 ? impl->format->duration / 1000 : -1;
   impl->bridge.clearFlags();
   return std::unique_ptr<AudioReader>(new AudioReader(std::move(impl)));
 }
@@ -214,6 +216,8 @@ const std::vector<AudioTrack>& AudioReader::tracks() const { return impl_->track
 const AudioTrack& AudioReader::chosen() const { return impl_->tracks[impl_->chosen]; }
 const std::string& AudioReader::lastErrorCode() const { return impl_->lastError; }
 const std::string& AudioReader::endDetail() const { return impl_->endDetail; }
+
+int64_t AudioReader::durationMs() const { return impl_->durationMs; }
 
 bool AudioReader::seek(int64_t positionMs) {
   Impl& m = *impl_;
@@ -242,10 +246,9 @@ PullResult AudioReader::pull(std::vector<float>* samples, int64_t* firstSampleMs
       m.lastError = m.failure();
       if (m.lastError == "cancelled") return PullResult::kCancelled;
       if (!m.lastError.empty()) return PullResult::kError;
-      const int64_t durationMs = m.format->duration > 0 ? m.format->duration / 1000 : -1;
       m.endDetail = "read " + std::to_string(r) + " at byte " + std::to_string(avio_tell(m.format->pb)) + ", size " +
                     std::to_string(avio_size(m.format->pb)) + ", film " + std::to_string(m.nextMs) + " of " +
-                    std::to_string(durationMs) + " ms, last seek " + std::to_string(m.lastSeekMs) +
+                    std::to_string(m.durationMs) + " ms, last seek " + std::to_string(m.lastSeekMs) +
                     " ms: " + std::to_string(m.lastSeekResult);
       avcodec_send_packet(m.decoder, nullptr);  // the end: drain the decoder and the resampler
     } else if (m.packet->stream_index != m.tracks[m.chosen].index) {

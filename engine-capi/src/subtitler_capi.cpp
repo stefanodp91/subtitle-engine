@@ -193,6 +193,7 @@ SE_API char* se_subtitler_step(se_subtitler* subtitler, char** errorJson) try {
   json reply{{"status", statusName(s.status)},
              {"from_ms", s.fromMs},
              {"ready_until_ms", s.readyUntilMs},
+             {"media_ms", subtitler->subtitler->mediaMs()},
              {"audio_language", s.audioLanguage},
              {"cues", cuesJson(s.cues)}};
   if (!s.endDetail.empty()) reply["end_detail"] = s.endDetail;
