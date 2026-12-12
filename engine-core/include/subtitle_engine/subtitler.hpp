@@ -81,6 +81,8 @@ class Subtitler {
   Subtitler(const Subtitler&) = delete;
   Subtitler& operator=(const Subtitler&) = delete;
 
+  /// Any thread. The film's duration (AudioReader::durationMs), for a caller's progress; -1 unknown.
+  int64_t mediaMs() const;
   void setTranslator(TextTranslator* translator);  // not owned; null when the audio is in the target language
   /// Any thread. Whether the queue starts over at positionMs: not for a position ready with the queue
   /// going on from the end of its stretch, nor (once placed) up to config.jumpMargin ahead of where

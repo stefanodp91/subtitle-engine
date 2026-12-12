@@ -32,6 +32,7 @@ class AudioFeed {
   AudioFeed& operator=(const AudioFeed&) = delete;
 
   const AudioTrack& track() const { return reader_->chosen(); }
+  int64_t durationMs() const { return reader_->durationMs(); }  // read once at open: any thread
 
   struct State {
     int64_t startMs = 0;      // the film time of the first sample buffered

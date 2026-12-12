@@ -131,6 +131,26 @@ TEST(SubtitlerCapi, SeekSaysAJumpAndReadyUntilTheStretch) {
   std::fclose(f.file);
 }
 
+// Every step says the film's duration, for a caller's progress.
+TEST(SubtitlerCapi, StepSaysTheFilmDuration) {
+  if (!haveSpeech()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
+  char* error = nullptr;
+  se_listener* listener = se_listener_open(listenerSpec().c_str(), &error);
+  ASSERT_NE(listener, nullptr) << errorCode(error);
+  CFile f;
+  se_media_source source = sourceOver(&f, fixture("speech/english.mkv"));
+  se_subtitler* sub = se_subtitler_open(listener, &source, R"({"target_language":"en"})", nullptr, nullptr, &error);
+  ASSERT_NE(sub, nullptr) << errorCode(error);
+  char* step = se_subtitler_step(sub, &error);
+  ASSERT_NE(step, nullptr) << errorCode(error);
+  json j = takeJson(step);
+  ASSERT_TRUE(j.contains("media_ms")) << j.dump();
+  EXPECT_GE(j.at("media_ms").get<int64_t>(), j.at("ready_until_ms").get<int64_t>());
+  se_subtitler_close(sub);
+  se_listener_close(listener);
+  std::fclose(f.file);
+}
+
 TEST(SubtitlerCapi, RejectsMalformedSpec) {
   if (!haveSpeech()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
   char* error = nullptr;
