@@ -3,8 +3,21 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.8.0 - 2026-12-12
+
+### Added
+
+- Every `se_subtitler_step` reply says `"media_ms"`: the film's duration from its container, or FFmpeg's
+  estimate from the bitrate when the container does not say it (a Matroska file written to a pipe), -1 when
+  neither is known. A caller can show how far the subtitles have come. `Subtitler::mediaMs` and
+  `AudioReader::durationMs` give the same value in C++; it is read once when the film is opened.
+
+### Changed
+
+- The Dart bindings are generated again from the C header: their comments had fallen behind it since 0.6.
 
 ## 0.7.0 - 2026-12-11
 
