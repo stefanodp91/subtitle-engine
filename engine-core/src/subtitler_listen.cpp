@@ -130,7 +130,9 @@ Piece Subtitler::Impl::waitPiece(Cursor& cursor, const PieceRules& rules, const 
 // heard after the tries (BUG-858). While the language is not fixed, the voice
 // detector runs on the piece before it is heard (40-100 ms on a phone): only a
 // piece with speech detects the language on the longer encoder, and not after
-// languageWordlessTries such pieces in a row with no words (DEC-1161). Second
+// languageWordlessTries such pieces in a row with no words (DEC-1161); after a
+// vote whisper was not sure of, a piece with no speech is not heard at all: held
+// anyway, it is heard once the language is fixed (DEC-1162). Second
 // tries at a higher temperature only for the retry languages and never on the
 // first piece.
 bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, const Stale& stale) {
@@ -143,6 +145,7 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   options.cancelled = stale;
   const bool voiced = language.empty() && !recognizer.speech(piece.samples.data(), piece.samples.size(), piece.atMs).empty();
   if (voiced && wordless < cfg.languageWordlessTries) options.detectCtx = cfg.languageDetectCtx;
+  if (unsure && language.empty() && !voiced) return true;
   Heard heard;
   {
     AddsTime hearing(&timing.hearMs);

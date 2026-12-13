@@ -91,3 +91,20 @@ TEST_F(LanguageContextTest, PiecesWithNoWordsStopTheLongerContextUntilOneVotes) 
   EXPECT_EQ(ctx[2], 750) << "after the vote, the longer one again";
   EXPECT_EQ(ctx[3], 0);
 }
+
+// DEC-1162: after a vote whisper was not sure of, a piece with no speech is not
+// heard: held anyway, it is heard once the language is fixed.
+TEST_F(LanguageContextTest, AfterAnUnsureVoteAPieceWithNoSpeechIsNotHeard) {
+  rec.script = {{0, 8000}};  // speech only in the first piece
+  rec.cues = {{2000, 3000, "One."}};
+  rec.sure = 0.3;
+  spec.config.languageTries = 100;
+  contexts(200000);
+  int untold = 0;
+  for (const auto& c : rec.calls())
+    if (c.language.empty()) ++untold;
+  EXPECT_EQ(untold, 1) << "only the first piece, which voted";
+  bool reheard = false;
+  for (const auto& c : rec.calls()) reheard = reheard || (c.language == "en" && c.startMs >= 8000);
+  EXPECT_TRUE(reheard) << "the pieces held are heard in the language most heard at the end";
+}

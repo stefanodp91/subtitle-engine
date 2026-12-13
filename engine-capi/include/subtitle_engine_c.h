@@ -144,7 +144,7 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
  * does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
  * language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
  * "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
- * fixed. Or NULL with code io_error,
+ * fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then. Or NULL with code io_error,
  * no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error. */
 SE_API char* se_subtitler_step(se_subtitler* subtitler, char** error_json);
 
