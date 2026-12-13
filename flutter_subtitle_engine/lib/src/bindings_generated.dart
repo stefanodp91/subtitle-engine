@@ -385,8 +385,13 @@ class SubtitleEngineBindings {
   /// the piece: the audio's bytes and the speech detector's probes), "speech_probe_ms" (of which the
   /// detector), "hear_ms" (the recognizer), "translate_ms", "piece_ms" (the media the piece covered,
   /// before a packed cue cut it back), "speech_ms" (the speech found in the piece; -1 if not asked),
-  /// "reheard" (a cue packed denser than speech cut the piece back)}, for diagnostics; or NULL with
-  /// code io_error,
+  /// "reheard" (a cue packed denser than speech cut the piece back), "language_sure" (how sure whisper
+  /// was of the language it detected in the step's pieces with speech; -1 when none voted), "language_votes"
+  /// (the pieces with speech that voted for the audio's language so far)}, for diagnostics. When the track
+  /// does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
+  /// language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
+  /// "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
+  /// fixed. Or NULL with code io_error,
   /// no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error.
   ffi.Pointer<ffi.Char> se_subtitler_step(
     ffi.Pointer<se_subtitler> subtitler,
