@@ -118,10 +118,20 @@ TEST_F(ListenerTest, ReportsLanguageSure) {
 // piece (the last words, then the tone) the short encoder heard Indonesian.
 TEST_F(ListenerTest, DetectsTheLanguageOnTheFullContext) {
   auto audio = samples("speech/english.mkv", 28000, 2500);
-  Heard heard = listener_->hear(audio.data(), audio.size(), 28000, {});
+  HearOptions full;
+  full.detectCtx = 1500;
+  Heard heard = listener_->hear(audio.data(), audio.size(), 28000, full);
   EXPECT_EQ(heard.detectedLanguage, "en");
   EXPECT_GT(heard.languageSure, 0.0);
   EXPECT_LT(heard.languageSure, 1.0);
+}
+
+// DEC-1161: with no length asked, the language is detected on the piece's own,
+// where this base model hears Indonesian (the small one hears English there).
+TEST_F(ListenerTest, DetectsOnThePieceItselfWithNoContextAsked) {
+  auto audio = samples("speech/english.mkv", 28000, 2500);
+  Heard heard = listener_->hear(audio.data(), audio.size(), 28000, {});
+  EXPECT_NE(heard.detectedLanguage, "en");
 }
 
 // The words keep the piece's own encoder length after a detection on 30 s, and

@@ -351,8 +351,35 @@ TEST(SubtitlerCapi, StepSaysHowSureTheLanguageIs) {
 TEST(SubtitlerCapi, LanguageRulesFromTheConfig) {
   if (!haveUntagged()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
   json step = firstUntaggedStep(
-      {{"target_language", "en"}, {"config", {{"language_sure", 1.01}, {"language_tries", 100}}}});
+      {{"target_language", "en"}, {"config", {{"language_sure", 1.0}, {"language_tries", 100}}}});
   EXPECT_EQ(step.at("audio_language"), "");
   EXPECT_TRUE(step.at("cues").empty());
   EXPECT_EQ(step.at("ready_until_ms"), step.at("from_ms"));
+}
+
+// The language's keys of the config are checked (the first keys the config checks): out of their
+// bounds, the spec is not valid.
+TEST(SubtitlerCapi, RejectsLanguageKeysOutOfBounds) {
+  if (!haveSpeech()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
+  char* error = nullptr;
+  se_listener* listener = se_listener_open(listenerSpec().c_str(), &error);
+  ASSERT_NE(listener, nullptr) << errorCode(error);
+  CFile f;
+  se_media_source source = sourceOver(&f, fixture("audio_ac3.mkv"));
+  for (const json& bad : {json{{"language_sure", -0.1}}, json{{"language_sure", 1.1}}, json{{"language_tries", 0}},
+                          json{{"language_detect_ctx", -1}}, json{{"language_detect_ctx", 1501}},
+                          json{{"language_wordless_tries", -1}}}) {
+    error = nullptr;
+    const json spec{{"target_language", "it"}, {"config", bad}};
+    EXPECT_EQ(se_subtitler_open(listener, &source, spec.dump().c_str(), nullptr, nullptr, &error), nullptr) << bad.dump();
+    EXPECT_EQ(errorCode(error), "invalid_argument") << bad.dump();
+  }
+  error = nullptr;
+  const json good{{"target_language", "it"},
+                  {"config", {{"language_sure", 1.0}, {"language_tries", 1}, {"language_detect_ctx", 1500}, {"language_wordless_tries", 0}}}};
+  se_subtitler* sub = se_subtitler_open(listener, &source, good.dump().c_str(), nullptr, nullptr, &error);
+  EXPECT_NE(sub, nullptr) << errorCode(error);
+  se_subtitler_close(sub);
+  se_listener_close(listener);
+  std::fclose(f.file);
 }

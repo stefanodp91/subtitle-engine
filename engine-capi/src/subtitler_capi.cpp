@@ -2,7 +2,9 @@
 // subtitles saved for a film's version.
 
 #include <chrono>
+#include <climits>
 #include <cmath>
+#include <stdexcept>
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -29,6 +31,14 @@ using Ms = std::chrono::milliseconds;
 template <typename T>
 void take(const json& c, const char* key, T* into) {
   if (c.contains(key)) *into = c.at(key).get<T>();
+}
+// A key whose value must lie within [low, high]: out of it, the config is not valid.
+template <typename T>
+void takeWithin(const json& c, const char* key, T low, T high, T* into) {
+  if (!c.contains(key)) return;
+  const T value = c.at(key).get<T>();
+  if (value < low || value > high) throw std::invalid_argument(key);
+  *into = value;
 }
 void takeMs(const json& c, const char* key, Ms* into) {
   if (c.contains(key)) *into = Ms(c.at(key).get<int64_t>());
@@ -65,8 +75,10 @@ SubtitlerConfig configFrom(const json& c) {
   take(c, "temperature_inc", &cfg.temperatureInc);
   take(c, "double_listen", &cfg.second.enabled);
   take(c, "retry_languages", &cfg.retryLanguages);
-  take(c, "language_sure", &cfg.languageSure);
-  take(c, "language_tries", &cfg.languageTries);
+  takeWithin(c, "language_sure", 0.0, 1.0, &cfg.languageSure);
+  takeWithin(c, "language_tries", 1, INT_MAX, &cfg.languageTries);
+  takeWithin(c, "language_detect_ctx", 0, kFullAudioCtx, &cfg.languageDetectCtx);
+  takeWithin(c, "language_wordless_tries", 0, INT_MAX, &cfg.languageWordlessTries);
   take(c, "credit_patterns", &cfg.cleanup.creditPatterns);
   return cfg;
 }

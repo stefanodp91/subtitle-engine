@@ -127,8 +127,12 @@ Piece Subtitler::Impl::waitPiece(Cursor& cursor, const PieceRules& rules, const 
 // is fixed by the track or by the pieces with speech: whisper's words and the
 // voice detector's too, since on music whisper may write a line of one repeated
 // letter in a language it made up; and whisper sure enough of it, or the most
-// heard after the tries (BUG-858). Second tries at a higher temperature only for
-// the retry languages and never on the first piece.
+// heard after the tries (BUG-858). While the language is not fixed, the voice
+// detector runs on the piece before it is heard (40-100 ms on a phone): only a
+// piece with speech detects the language on the longer encoder, and not after
+// languageWordlessTries such pieces in a row with no words (DEC-1161). Second
+// tries at a higher temperature only for the retry languages and never on the
+// first piece.
 bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, const Stale& stale) {
   const auto& cfg = spec.config;
   HearOptions options;
@@ -137,6 +141,8 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   const bool retry = std::find(cfg.retryLanguages.begin(), cfg.retryLanguages.end(), language) != cfg.retryLanguages.end();
   options.temperatureInc = heardPieces > 0 && !language.empty() && retry ? cfg.temperatureInc : 0.0f;
   options.cancelled = stale;
+  const bool voiced = language.empty() && !recognizer.speech(piece.samples.data(), piece.samples.size(), piece.atMs).empty();
+  if (voiced && wordless < cfg.languageWordlessTries) options.detectCtx = cfg.languageDetectCtx;
   Heard heard;
   {
     AddsTime hearing(&timing.hearMs);
@@ -144,7 +150,9 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   }
   ++heardPieces;
   if (heard.cancelled || stale()) return false;
-  if (language.empty() && heard.spoken && !recognizer.speech(piece.samples.data(), piece.samples.size(), piece.atMs).empty()) {
+  if (voiced && !heard.spoken) ++wordless;
+  if (voiced && heard.spoken) {
+    wordless = 0;
     language = vote.add(heard.detectedLanguage, heard.languageSure);
     timing.languageSure = heard.languageSure;
     timing.languageVotes = vote.votes();

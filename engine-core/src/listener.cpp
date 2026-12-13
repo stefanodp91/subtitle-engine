@@ -11,7 +11,7 @@ namespace subtitle_engine {
 
 namespace {
 
-constexpr int kMaxAudioCtx = 1500;     // whisper's encoder on 30 s
+constexpr int kMaxAudioCtx = kFullAudioCtx;
 constexpr int kAudioCtxPerSecond = 50;  // its frames per second of audio
 constexpr int kAudioCtxPad = 8;         // the margin the feasibility probe used
 constexpr int kCentisecondMs = 10;      // whisper's times are in centiseconds
@@ -118,6 +118,9 @@ Heard Listener::hear(const float* samples, size_t count, int64_t startMs, const 
   // The encoder on the piece's length, not always on 30 s.
   const double seconds = static_cast<double>(count) / kSampleRate;
   wp.audio_ctx = std::min(kMaxAudioCtx, static_cast<int>(std::ceil(seconds * kAudioCtxPerSecond)) + kAudioCtxPad);
+  // DEC-1161: the language detected on a longer encoder when asked, never a shorter one than the words'.
+  if (options.language.empty() && options.detectCtx > 0)
+    wp.lang_detect_audio_ctx = std::min(kMaxAudioCtx, std::max(options.detectCtx, wp.audio_ctx));
   wp.abort_callback = abortWhenCancelled;
   wp.abort_callback_user_data = const_cast<std::function<bool()>*>(&options.cancelled);
   if (options.cancelled && options.cancelled()) {

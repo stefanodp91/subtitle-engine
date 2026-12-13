@@ -17,10 +17,13 @@ struct SpeechSpan {  // from the start of the samples given
   int64_t endMs = 0;
 };
 
+constexpr int kFullAudioCtx = 1500;  // whisper's encoder on 30 s, the longest context
+
 struct HearOptions {
   std::string language;            // whisper code; empty: detect
   std::string prompt;              // the characters' names
   float temperatureInc = 0;        // 0: no second tries
+  int detectCtx = 0;               // with language empty: the encoder's length to detect it on (DEC-1161); 0: the piece's own
   std::function<bool()> cancelled;
 };
 

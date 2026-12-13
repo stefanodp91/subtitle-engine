@@ -92,6 +92,7 @@ struct Subtitler::Impl {
   std::string language;                           // whisper's code, once known
   LanguageVote vote;                              // while it is not (BUG-858)
   bool unsure = false;  // a piece with speech was heard before the language was sure: what follows is not ready
+  int wordless = 0;     // pieces in a row with speech and no words while the language is not fixed (DEC-1161)
   int heardPieces = 0;
   std::atomic<int64_t> nextFromMs{0};  // read by seek() on any thread
   bool ended = false;

@@ -35,6 +35,11 @@ struct SubtitlerConfig {
   // is this sure of; never sure, after this many pieces with speech the language most heard wins.
   double languageSure = 0.5;
   int languageTries = 3;
+  // DEC-1161: the encoder's length the language is detected on, only for a piece the voice detector hears
+  // speech in (0: the piece's own); after languageWordlessTries such pieces in a row with no words, the
+  // piece's own again until one votes (music taken for speech pays no more).
+  int languageDetectCtx = 750;
+  int languageWordlessTries = 3;
   float temperatureInc = 0.2f;
 };
 

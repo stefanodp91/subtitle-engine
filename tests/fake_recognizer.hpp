@@ -39,6 +39,7 @@ class FakeRecognizer : public subtitle_engine::SpeechRecognizer {
     int64_t startMs, durationMs;
     std::string language;
     float temperatureInc;
+    int detectCtx;
   };
 
   std::string language = "en";                         // what it detects
@@ -63,7 +64,7 @@ class FakeRecognizer : public subtitle_engine::SpeechRecognizer {
     const int64_t duration = static_cast<int64_t>(count) * 1000 / 16000;
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      calls_.push_back({startMs, duration, options.language, options.temperatureInc});
+      calls_.push_back({startMs, duration, options.language, options.temperatureInc, options.detectCtx});
     }
     subtitle_engine::Heard heard;
     while (holdUntilCancelled && !(options.cancelled && options.cancelled()))
