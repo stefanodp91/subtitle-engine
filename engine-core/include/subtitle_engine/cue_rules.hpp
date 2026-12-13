@@ -28,24 +28,24 @@ struct JoinRules {
   std::chrono::milliseconds pause{1000};          // a sentence also ends at a pause this long between two cues
 };
 
-// How the audio is cut into pieces for the listening (DEC-840, DEC-841):
+// How the audio is cut into pieces for the listening:
 // pieces end in a pause, the first ones after the start or a jump shorter.
 struct PieceRules {
-  std::chrono::milliseconds piece{20000}, cutMin{7000};          // DEC-840
-  std::chrono::milliseconds firstPiece{8000}, firstCut{1500};    // DEC-841
+  std::chrono::milliseconds piece{20000}, cutMin{7000};
+  std::chrono::milliseconds firstPiece{8000}, firstCut{1500};
   std::chrono::milliseconds firstPauseMin{150}, firstPauseOpen{300}, pauseMin{200}, minTail{500};
-  std::chrono::milliseconds firstProbeEvery{500};  // the first piece looks for its pause every this much of its audio (BUG-311)
+  std::chrono::milliseconds firstProbeEvery{500};  // the first piece looks for its pause every this much of its audio
 };
 
-// BUG-289: a cue starts at its first word, by whisper's alignment heads.
+// A cue starts at its first word, by whisper's alignment heads.
 struct TimingRules {
   std::chrono::milliseconds endPad{500};           // a cue moved whole ends this long after its last word...
   std::chrono::milliseconds movedMin{1000};        // ...and lasts at least this long
   std::chrono::milliseconds startBeforeEnd{200};   // a start never closer to the cue's end than this
 };
 
-// DEC-886: the audio heard twice, cut in different places, chosen stretch by stretch.
-// Off by default (DEC-893): in the engine it gained less than a point and cost half the speed.
+// The audio heard twice, cut in different places, chosen stretch by stretch.
+// Off by default: in the engine it gained less than a point and cost half the speed.
 struct DoubleListenRules {
   bool enabled = false;
   std::chrono::milliseconds secondPiece{14000};    // the second listen's pieces (the first's are PieceRules::piece)
@@ -54,7 +54,7 @@ struct DoubleListenRules {
   double loopRatio = 2.4;                          // a text whose zlib compression ratio is above this is a loop
 };
 
-// BUG-307: at a piece's end whisper can pack words said later into a few tenths of
+// At a piece's end whisper can pack words said later into a few tenths of
 // a second. Such a cue is not given out: the next piece starts at it and hears it
 // again in its place.
 struct RehearRules {

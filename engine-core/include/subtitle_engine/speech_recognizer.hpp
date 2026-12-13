@@ -23,11 +23,11 @@ struct HearOptions {
   std::string language;            // whisper code; empty: detect
   std::string prompt;              // the characters' names
   float temperatureInc = 0;        // 0: no second tries
-  int detectCtx = 0;               // with language empty: the encoder's length to detect it on (DEC-1161); 0: the piece's own
+  int detectCtx = 0;               // with language empty: the encoder's length to detect it on; 0: the piece's own
   std::function<bool()> cancelled;
 };
 
-struct HeardCue {   // the double listen chooses by whisper's confidence (DEC-886)
+struct HeardCue {   // the double listen chooses by whisper's confidence
   Cue cue;          // in film time, already through alignCue
   double sure = 0;  // mean probability of the cue's text tokens
   int tokens = 0;   // its text tokens (ids below whisper_token_eot)
@@ -36,7 +36,7 @@ struct HeardCue {   // the double listen chooses by whisper's confidence (DEC-88
 struct Heard {
   std::vector<HeardCue> cues;
   std::string detectedLanguage;  // whisper's guess, or the language asked for
-  double languageSure = 1;       // how sure whisper is of its guess (BUG-858); 1 for a language asked for
+  double languageSure = 1;       // how sure whisper is of its guess; 1 for a language asked for
   bool spoken = false;           // some cue has words, not only "(music)" or "♪"
   bool cancelled = false;
 };

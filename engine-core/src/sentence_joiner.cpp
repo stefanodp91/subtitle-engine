@@ -54,7 +54,7 @@ std::vector<Sentence> joinSentences(const std::vector<Cue>& cues, const JoinRule
   std::vector<Sentence> out;
   std::vector<Cue> group;
   for (const Cue& c : cues) {
-    if (!group.empty() && c.startMs - group.back().endMs >= rules.pause.count()) {  // BUG-300
+    if (!group.empty() && c.startMs - group.back().endMs >= rules.pause.count()) {
       sentencesOf(group, &out);
       group.clear();
     }

@@ -1,4 +1,4 @@
-// DEC-1161: while the audio's language is not fixed, it is detected on a longer
+// While the audio's language is not fixed, it is detected on a longer
 // encoder only for the pieces the voice detector hears speech in, and only for a
 // few of them in a row that whisper heard no words in.
 
@@ -92,7 +92,7 @@ TEST_F(LanguageContextTest, PiecesWithNoWordsStopTheLongerContextUntilOneVotes) 
   EXPECT_EQ(ctx[3], 0);
 }
 
-// DEC-1162: after a vote whisper was not sure of, a piece with no speech is not
+// After a vote whisper was not sure of, a piece with no speech is not
 // heard: held anyway, it is heard once the language is fixed.
 TEST_F(LanguageContextTest, AfterAnUnsureVoteAPieceWithNoSpeechIsNotHeard) {
   rec.script = {{0, 8000}};  // speech only in the first piece

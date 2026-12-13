@@ -24,7 +24,7 @@ TEST(SentenceJoiner, KeepsUnfinishedTail) {
   EXPECT_EQ(out[1].endMs, 3000);
 }
 
-TEST(SentenceJoiner, ClosesAtLongPause) {  // BUG-300
+TEST(SentenceJoiner, ClosesAtLongPause) {
   auto out = joinSentences({{48900, 53900, "Robot's memory synced and locked"},
                             {60900, 62900, "This is pretty freaky."}},
                            JoinRules{});

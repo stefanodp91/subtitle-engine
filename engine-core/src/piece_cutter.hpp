@@ -21,7 +21,7 @@ namespace subtitle_engine {
 std::optional<int64_t> cutPoint(const PieceRules& rules, int64_t bufferedMs, const std::vector<SpeechSpan>& speech,
                                 int pieceSinceRamp, bool endOfAudio);
 
-// BUG-311: the first piece after the start, a jump or a stall looks for its pause at fixed
+// The first piece after the start, a jump or a stall looks for its pause at fixed
 // points of its own audio (firstCut + firstPauseOpen, then every firstProbeEvery), each with
 // the audio up to that point only, up to bufferedMs and below the piece's length, so its cut
 // does not depend on when the audio arrived. speech(untilMs): what the detector hears of the

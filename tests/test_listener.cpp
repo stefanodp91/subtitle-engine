@@ -74,7 +74,7 @@ TEST_F(ListenerTest, HearsEnglishSentence) {
   EXPECT_FALSE(heard.cancelled);
 }
 
-TEST_F(ListenerTest, ReportsConfidence) {  // DEC-886
+TEST_F(ListenerTest, ReportsConfidence) {
   auto audio = samples("speech/english.mkv", 0, 8000);
   Heard heard = listener_->hear(audio.data(), audio.size(), 0, {});
   ASSERT_FALSE(heard.cues.empty());
@@ -102,7 +102,7 @@ TEST_F(ListenerTest, DetectsOnTheWholePieceAfterAShortOne) {
   EXPECT_NE(allText(heard).find("snow"), std::string::npos) << allText(heard);
 }
 
-// How sure whisper is of the language it detected; 1 for a language asked for (BUG-858).
+// How sure whisper is of the language it detected; 1 for a language asked for.
 TEST_F(ListenerTest, ReportsLanguageSure) {
   auto audio = samples("speech/english.mkv", 0, 8000);
   Heard heard = listener_->hear(audio.data(), audio.size(), 0, {});
@@ -113,7 +113,7 @@ TEST_F(ListenerTest, ReportsLanguageSure) {
   EXPECT_EQ(listener_->hear(audio.data(), audio.size(), 0, asked).languageSure, 1.0);
 }
 
-// BUG-858: the language is detected with the encoder on 30 s, as whisper was
+// The language is detected with the encoder on 30 s, as whisper was
 // trained, not on the short piece's length the words are heard with. On this
 // piece (the last words, then the tone) the short encoder heard Indonesian.
 TEST_F(ListenerTest, DetectsTheLanguageOnTheFullContext) {
@@ -126,7 +126,7 @@ TEST_F(ListenerTest, DetectsTheLanguageOnTheFullContext) {
   EXPECT_LT(heard.languageSure, 1.0);
 }
 
-// DEC-1161: with no length asked, the language is detected on the piece's own,
+// With no length asked, the language is detected on the piece's own,
 // where this base model hears Indonesian (the small one hears English there).
 TEST_F(ListenerTest, DetectsOnThePieceItselfWithNoContextAsked) {
   auto audio = samples("speech/english.mkv", 28000, 2500);

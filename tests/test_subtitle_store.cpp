@@ -147,7 +147,7 @@ TEST(Subtitler, ResumesFromSavedRange) {
   sub->seek(0);
   Step s = sub->step();
   EXPECT_EQ(s.fromMs, savedUntil);
-  EXPECT_LE(s.readyUntilMs - s.fromMs, 8000);  // DEC-845: short again where the saved stretch ends
+  EXPECT_LE(s.readyUntilMs - s.fromMs, 8000);  // short again where the saved stretch ends
   std::string error;
   auto stored = SubtitleStore(path).load("film-v1", "it", &error);
   ASSERT_TRUE(stored) << error;
