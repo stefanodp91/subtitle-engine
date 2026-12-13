@@ -15,6 +15,7 @@ namespace subtitle_engine {
 struct StoredSubtitles {
   std::string mediaId, targetLanguage, audioLanguage;
   std::string model;  // what made the cues, as the caller names it (a speech model and its version)
+  int languageRule = 0;  // the rule that fixed audioLanguage (BUG-858); 0 in a file that does not say it
   ReadyRanges ranges;
   std::vector<Cue> cues;  // in time order
 };

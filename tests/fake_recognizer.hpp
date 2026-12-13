@@ -23,6 +23,14 @@ struct ScriptCue {
   // Heard only by a piece that starts in [pieceFromMs, pieceToMs]: whisper hears a
   // stretch differently depending on where its piece starts (BUG-307).
   int64_t pieceFromMs = INT64_MIN, pieceToMs = INT64_MAX;
+  std::string language;  // heard only in a piece heard in this language; empty: in any
+};
+
+// What whisper detects, and how sure it is, in a piece that starts in [fromMs, toMs) (BUG-858).
+struct ScriptLanguage {
+  int64_t fromMs, toMs;
+  std::string language;
+  double sure;
 };
 
 class FakeRecognizer : public subtitle_engine::SpeechRecognizer {
@@ -31,10 +39,13 @@ class FakeRecognizer : public subtitle_engine::SpeechRecognizer {
     int64_t startMs, durationMs;
     std::string language;
     float temperatureInc;
+    int detectCtx;
   };
 
   std::string language = "en";                         // what it detects
   std::string musicLanguage;  // what it detects in a piece with no speech; empty: language
+  double sure = 0.9;          // how sure it is of what it detects
+  std::vector<ScriptLanguage> languages;  // by where the piece starts, before language and musicLanguage
   std::vector<subtitle_engine::SpeechSpan> script{{0, 1000000}};  // speech, in film time
   std::vector<ScriptCue> cues;                          // in film time
   std::atomic<bool> holdUntilCancelled{false};
@@ -53,7 +64,7 @@ class FakeRecognizer : public subtitle_engine::SpeechRecognizer {
     const int64_t duration = static_cast<int64_t>(count) * 1000 / 16000;
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      calls_.push_back({startMs, duration, options.language, options.temperatureInc});
+      calls_.push_back({startMs, duration, options.language, options.temperatureInc, options.detectCtx});
     }
     subtitle_engine::Heard heard;
     while (holdUntilCancelled && !(options.cancelled && options.cancelled()))
@@ -66,8 +77,16 @@ class FakeRecognizer : public subtitle_engine::SpeechRecognizer {
     heard.detectedLanguage = !options.language.empty()                  ? options.language
                              : !voiced && !musicLanguage.empty() ? musicLanguage
                                                                   : language;
+    heard.languageSure = options.language.empty() ? sure : 1.0;
+    if (options.language.empty())
+      for (const auto& l : languages)
+        if (startMs >= l.fromMs && startMs < l.toMs) {
+          heard.detectedLanguage = l.language;
+          heard.languageSure = l.sure;
+        }
     for (const auto& c : cues)  // whisper writes what starts in the piece
-      if (c.startMs >= startMs && c.startMs < startMs + duration && startMs >= c.pieceFromMs && startMs <= c.pieceToMs)
+      if (c.startMs >= startMs && c.startMs < startMs + duration && startMs >= c.pieceFromMs && startMs <= c.pieceToMs &&
+          (c.language.empty() || c.language == heard.detectedLanguage))
         heard.cues.push_back({{c.startMs, c.endMs, c.text}, c.sure, c.tokens});
     heard.spoken = !heard.cues.empty();
     return heard;
