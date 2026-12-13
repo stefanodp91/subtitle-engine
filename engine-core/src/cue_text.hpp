@@ -1,7 +1,7 @@
 #pragma once
 // Text helpers for heard cues, on UTF-8: code points, words, normal forms.
-// A word is a run of letters and apostrophes: the Latin letters of the
-// feasibility probe ([A-Za-zÀ-ÿ']) and the letters of other alphabets.
+// A word is a run of letters and apostrophes: the Latin letters [A-Za-zÀ-ÿ']
+// and the letters of other alphabets.
 
 #include <string>
 #include <vector>

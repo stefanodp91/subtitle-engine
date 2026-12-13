@@ -1,7 +1,7 @@
 #pragma once
 // The rules for heard cues: the cleaning, the sentences, the shape on screen.
-// Every value has its name here; the defaults are those measured in the
-// feasibility probe, and a caller can pass its own.
+// Every value has its name here; the defaults are measured values, and a caller
+// can pass its own.
 
 #include <chrono>
 #include <string>
