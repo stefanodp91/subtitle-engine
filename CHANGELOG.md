@@ -3,8 +3,40 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.8.1 - 2026-12-13
+
+### Fixed
+
+- The audio's language, when the track does not say it, was detected with whisper's encoder cut to the
+  piece's length: on a short piece (the first after a jump, a laugh) it could take English for Chinese, and
+  the whole film was heard in that language. Now it is detected on a piece where the voice detector hears
+  speech, with the encoder on `language_detect_ctx` (750, 15 s of audio) or the piece's own length if longer;
+  the words are still heard on the piece's length. Patch `0005-lang-detect-full-ctx` to whisper.cpp, which
+  adds `whisper_full_params::lang_detect_audio_ctx` and `whisper_full_lang_prob`: how sure the detection was.
+- The language is fixed from a piece with speech only when whisper is sure enough of it (`language_sure`,
+  0.5 by default); otherwise, after `language_tries` such pieces (3), the language most heard wins, ties to
+  the surest. Until then the steps make nothing ready and save nothing, and what they heard is heard again
+  in the language fixed: no stretch stays in a wrong language or untranslated. After a vote whisper was not
+  sure of, a piece with no speech is not heard at all until then. The votes stay across jumps and are lost
+  when the subtitler is closed.
+- After `language_wordless_tries` pieces in a row (3) with speech and no words, the next ones are heard on
+  their own length until one votes: the longer detection is paid on speech whisper can hear.
+- A saved file now says `"language_rule": 1`. The language of a file without it (written before 0.8.1, maybe
+  wrong) is detected again; its cues and stretches stay.
+
+### Added
+
+- The `"timing"` of a step says `language_sure` and `language_votes`.
+- The config keys `language_sure`, `language_tries`, `language_detect_ctx` and `language_wordless_tries`.
+  They are the first config keys whose values are checked: one out of its bounds makes
+  `se_subtitler_open` fail with `invalid_argument`.
+
+### Changed
+
+- The Dart bindings are generated again from the C header.
 
 ## 0.8.0 - 2026-12-12
 
