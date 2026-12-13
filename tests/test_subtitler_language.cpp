@@ -1,0 +1,234 @@
+// BUG-858: the audio's language, when the track does not say it, is fixed only
+// from a piece whisper is sure of; the pieces heard before are not ready, not
+// saved, and are heard again in the language fixed.
+
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <sys/stat.h>
+#include <vector>
+
+#include "fake_recognizer.hpp"
+#include "file_source.hpp"
+#include "subtitle_engine/subtitler.hpp"
+
+using namespace subtitle_engine;
+using namespace std::chrono_literals;
+
+namespace {
+
+constexpr const char* kLaugh = "\xE5\x93\x88\xE5\x93\x88\xE5\x93\x88";  // what whisper wrote for a laugh in Chinese
+
+std::string fixture(const std::string& name) { return std::string(SE_FIXTURES) + "/" + name; }
+
+// An empty folder of the test's own: no file of an earlier run.
+std::string folder(const std::string& name) {
+  const std::string dir = std::string(SE_TMP) + "/language_" + name;
+  ::mkdir(dir.c_str(), 0755);
+  std::remove((dir + "/subtitles.json").c_str());
+  return dir;
+}
+
+std::string readAll(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+
+SubtitlerSpec spec() {
+  SubtitlerSpec s;
+  s.targetLanguage = "it";
+  s.config.waitPoll = 20ms;
+  return s;
+}
+
+std::unique_ptr<Subtitler> openSubtitler(SpeechRecognizer& rec, MediaSource& source, SubtitlerSpec s) {
+  std::string error;
+  auto sub = Subtitler::open(rec, source, std::move(s), nullptr, &error);
+  EXPECT_TRUE(sub) << error;
+  return sub;
+}
+
+struct StepsRun {
+  std::vector<Step> steps;
+  std::string allText() const {
+    std::string out;
+    for (const auto& s : steps)
+      for (const auto& c : s.cues) out += c.text + "\n";
+    return out;
+  }
+};
+
+// Steps until untilMs is ready (or the film ends).
+StepsRun stepUntil(Subtitler& sub, int64_t untilMs) {
+  StepsRun run;
+  for (int i = 0; i < 20; ++i) {
+    Step s = sub.step();
+    EXPECT_NE(s.status, StepStatus::kError) << s.errorCode;
+    run.steps.push_back(s);
+    if (s.readyUntilMs >= untilMs || s.status != StepStatus::kCues) break;
+  }
+  return run;
+}
+
+// Whether a piece starting at fromMs (the audio's first packet may come a few ms later) was heard in language.
+bool heardIn(const FakeRecognizer& rec, int64_t fromMs, const std::string& language) {
+  for (const auto& c : rec.calls())
+    if (c.startMs >= fromMs && c.startMs < fromMs + 100 && c.language == language) return true;
+  return false;
+}
+
+class LanguageTest : public ::testing::Test {
+ protected:
+  // A line in each of the first pieces (0-8 s, 8-24 s, 24-44 s), in whatever language they are heard.
+  void SetUp() override { rec.cues = {{2000, 3000, "One."}, {10000, 12000, "Two."}, {30000, 32000, "Three."}}; }
+  FileSource source{fixture("audio_long.mkv")};
+  FakeRecognizer rec;
+  FakeTranslator translator;
+};
+
+}  // namespace
+
+// A laugh opens the first piece: it is heard as Chinese, but whisper is not sure.
+TEST_F(LanguageTest, UnsurePieceIsNotReadyAndIsHeardAgain) {
+  rec.languages = {{0, 8000, "zh", 0.3}};
+  rec.cues = {{2000, 3000, kLaugh, 0.9, 5, INT64_MIN, INT64_MAX, "zh"},
+              {2000, 3000, "Ha ha.", 0.9, 5, INT64_MIN, INT64_MAX, "en"},
+              {10000, 12000, "Watch me drive.", 0.9, 5, INT64_MIN, INT64_MAX, "en"}};
+  SubtitlerSpec s = spec();
+  s.storePath = folder("unsure") + "/subtitles.json";
+  s.mediaId = "film-v1";
+  auto sub = openSubtitler(rec, source, s);
+  sub->setTranslator(&translator);
+
+  Step first = sub->step();
+  EXPECT_TRUE(first.cues.empty());
+  EXPECT_EQ(first.audioLanguage, "");
+  EXPECT_EQ(sub->readyUntil(0), 0) << "an unsure piece is not ready";
+
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+  EXPECT_TRUE(heardIn(rec, 0, "en")) << "the unsure piece is heard again in the language fixed";
+  EXPECT_EQ(run.allText().find(kLaugh), std::string::npos) << run.allText();
+  EXPECT_NE(run.allText().find("IT:Ha ha."), std::string::npos) << run.allText();
+  EXPECT_EQ(readAll(s.storePath).find(kLaugh), std::string::npos);
+}
+
+TEST_F(LanguageTest, SureLanguageFixesAtOnce) {
+  rec.languages = {{0, 8000, "en", 0.8}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  Step first = sub->step();
+  EXPECT_EQ(first.audioLanguage, "en");
+  EXPECT_GT(first.readyUntilMs, first.fromMs);
+  EXPECT_EQ(rec.calls().size(), 1u);
+}
+
+// Never sure: after languageTries pieces with speech the language most heard wins.
+TEST_F(LanguageTest, MostVotedLanguageAfterTries) {
+  rec.languages = {{0, 8000, "en", 0.4}, {8000, 24000, "zh", 0.45}, {24000, 48000, "en", 0.3}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  StepsRun run = stepUntil(*sub, 50000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+  EXPECT_TRUE(heardIn(rec, 0, "en"));
+  for (const auto& c : rec.calls()) EXPECT_NE(c.language, "zh") << "heard from " << c.startMs;
+}
+
+// One vote each: the surest language wins.
+TEST_F(LanguageTest, TieGoesToTheSurest) {
+  rec.languages = {{0, 8000, "en", 0.4}, {8000, 24000, "zh", 0.45}, {24000, 48000, "fr", 0.3}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  StepsRun run = stepUntil(*sub, 50000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "zh");
+}
+
+// A piece with no speech does not vote, however sure whisper is.
+TEST_F(LanguageTest, MusicDoesNotVote) {
+  rec.script = {{15000, 1000000}};
+  rec.cues = {{2000, 3000, "La la la."}, {16000, 18000, "Hello."}};
+  rec.languages = {{0, 8000, "la", 0.95}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+}
+
+// 0.8 is sure by default, not with 0.85; two tries, not three: the second unsure piece fixes the language.
+TEST_F(LanguageTest, ThresholdAndTriesFromTheConfig) {
+  rec.languages = {{0, 8000, "en", 0.8}, {8000, 24000, "en", 0.7}};
+  SubtitlerSpec s = spec();
+  s.config.languageSure = 0.85;
+  s.config.languageTries = 2;
+  auto sub = openSubtitler(rec, source, s);
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "");
+  EXPECT_EQ(sub->step().audioLanguage, "en");
+  StepsRun run = stepUntil(*sub, 8000);
+  EXPECT_TRUE(heardIn(rec, 0, "en"));
+}
+
+namespace {
+
+// A file of the subtitles saved for the first 8 s, with audioLanguage and, when rule >= 0, its language_rule.
+void writeStore(const std::string& path, const std::string& audioLanguage, int rule) {
+  std::ofstream out(path, std::ios::trunc);
+  out << R"({"format":2,"media_id":"film-v1","target_language":"it","audio_language":")" << audioLanguage << R"(",)";
+  if (rule >= 0) out << R"("language_rule":)" << rule << ",";
+  out << R"("model":"","ranges":[[0,8000]],"cues":[{"start_ms":1000,"end_ms":3000,"text":"Ciao."}]})";
+}
+
+SubtitlerSpec storedSpec(const std::string& path) {
+  SubtitlerSpec s = spec();
+  s.storePath = path;
+  s.mediaId = "film-v1";
+  return s;
+}
+
+}  // namespace
+
+// A language saved by an engine before BUG-858 may be wrong: it is heard again, the cues stay.
+TEST_F(LanguageTest, SavedLanguageWithoutRuleIsHeardAgain) {
+  const std::string path = folder("no_rule") + "/subtitles.json";
+  writeStore(path, "jw", -1);
+  auto sub = openSubtitler(rec, source, storedSpec(path));
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->readyUntil(0), 8000) << "the saved stretch stays";
+  Step s = sub->step();
+  EXPECT_EQ(s.audioLanguage, "en");
+  for (const auto& c : rec.calls()) EXPECT_NE(c.language, "jw");
+}
+
+TEST_F(LanguageTest, SavedLanguageWithRuleIsKept) {
+  const std::string path = folder("rule") + "/subtitles.json";
+  writeStore(path, "fr", 1);
+  auto sub = openSubtitler(rec, source, storedSpec(path));
+  sub->setTranslator(&translator);
+  sub->step();
+  ASSERT_FALSE(rec.calls().empty());
+  EXPECT_EQ(rec.calls().front().language, "fr");
+}
+
+TEST_F(LanguageTest, SavedEmptyLanguageIsHeardAgain) {
+  const std::string path = folder("empty") + "/subtitles.json";
+  writeStore(path, "", 1);
+  auto sub = openSubtitler(rec, source, storedSpec(path));
+  sub->setTranslator(&translator);
+  Step s = sub->step();
+  EXPECT_EQ(s.audioLanguage, "en");
+  ASSERT_FALSE(rec.calls().empty());
+  EXPECT_EQ(rec.calls().front().language, "");
+}
+
+TEST_F(LanguageTest, SavesTheLanguageRule) {
+  const std::string path = folder("saves_rule") + "/subtitles.json";
+  auto sub = openSubtitler(rec, source, storedSpec(path));
+  sub->setTranslator(&translator);
+  sub->step();
+  EXPECT_NE(readAll(path).find(R"("language_rule":1)"), std::string::npos) << readAll(path);
+}

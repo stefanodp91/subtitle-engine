@@ -1,0 +1,86 @@
+--- a/include/whisper.h
++++ b/include/whisper.h
+@@ -513,6 +513,7 @@
+         // note: these can significantly reduce the quality of the output
+         bool debug_mode;        // enable debug_mode provides extra info (eg. Dump log_mel)
+         int  audio_ctx;         // overwrite the audio context size (0 = use default)
++        int  lang_detect_audio_ctx; // the audio context size of the language auto-detection (0 = audio_ctx)
+ 
+         // [EXPERIMENTAL] [TDRZ] tinydiarize
+         bool tdrz_enable;       // enable tinydiarize speaker turn detection
+@@ -636,6 +637,10 @@
+     // Language id associated with the provided state
+     WHISPER_API int whisper_full_lang_id_from_state(struct whisper_state * state);
+ 
++    // How sure the last whisper_full's auto-detection was of its language (1 for a language asked for)
++    WHISPER_API float whisper_full_lang_prob           (struct whisper_context * ctx);
++    WHISPER_API float whisper_full_lang_prob_from_state(struct whisper_state * state);
++
+     // Get the start and end time of the specified segment
+     WHISPER_API int64_t whisper_full_get_segment_t0           (struct whisper_context * ctx, int i_segment);
+     WHISPER_API int64_t whisper_full_get_segment_t0_from_state(struct whisper_state * state, int i_segment);
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -906,6 +906,7 @@
+     std::vector<whisper_token>   prompt_past1; // dynamic context from decoded output
+ 
+     int lang_id = 0; // english by default
++    float lang_prob = 1.0f; // how sure the auto-detection was of lang_id; 1 for a language asked for
+ 
+     std::string path_model; // populated by whisper_init_from_file_with_params()
+ 
+@@ -6121,6 +6122,7 @@
+ 
+         /*.debug_mode        =*/ false,
+         /*.audio_ctx         =*/ 0,
++        /*.lang_detect_audio_ctx =*/ 0,
+ 
+         /*.tdrz_enable       =*/ false,
+ 
+@@ -7005,11 +7007,17 @@
+         return -5;
+     }
+     state->exp_n_audio_ctx = params.audio_ctx;
++    state->lang_prob = 1.0f;
+ 
+     // auto-detect language if not specified
+     if (params.language == nullptr || strlen(params.language) == 0 || strcmp(params.language, "auto") == 0 || params.detect_language) {
+         std::vector<float> probs(whisper_lang_max_id() + 1, 0.0f);
+ 
++        // the language may be detected on a longer encoder than the words: on a
++        // short audio_ctx its guess is often wrong; the words keep the
++        // audio_ctx asked for
++        state->exp_n_audio_ctx = params.lang_detect_audio_ctx > 0 ? params.lang_detect_audio_ctx : params.audio_ctx;
++
+         if (params.encoder_begin_callback) {
+             if (params.encoder_begin_callback(ctx, state, params.encoder_begin_callback_user_data) == false) {
+                 WHISPER_LOG_ERROR("%s: encoder_begin_callback returned false - aborting\n", __func__);
+@@ -7018,11 +7026,13 @@
+         }
+ 
+         const auto lang_id = whisper_lang_auto_detect_internal(ctx, state, 0, params.n_threads, probs.data(), params.abort_callback, params.abort_callback_user_data);
++        state->exp_n_audio_ctx = params.audio_ctx;
+         if (lang_id < 0) {
+             WHISPER_LOG_ERROR("%s: failed to auto-detect language\n", __func__);
+             return -3;
+         }
+         state->lang_id = lang_id;
++        state->lang_prob = probs[lang_id];
+         params.language = whisper_lang_str(lang_id);
+ 
+         WHISPER_LOG_INFO("%s: auto-detected language: %s (p = %f)\n", __func__, params.language, probs[whisper_lang_id(params.language)]);
+@@ -8127,6 +8137,14 @@
+     return ctx->state->lang_id;
+ }
+ 
++float whisper_full_lang_prob_from_state(struct whisper_state * state) {
++    return state->lang_prob;
++}
++
++float whisper_full_lang_prob(struct whisper_context * ctx) {
++    return ctx->state->lang_prob;
++}
++
+ static int64_t map_processed_to_original_time(int64_t processed_time, const std::vector<vad_time_mapping> & mapping_table) {
+     if (mapping_table.empty()) {
+         return processed_time;

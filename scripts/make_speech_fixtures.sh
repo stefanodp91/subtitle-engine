@@ -4,6 +4,7 @@
 # with the engine. macOS only; needs ffmpeg.
 #   english.mkv  about 70 s: English speech, 30 s of a plain tone, English speech (AAC)
 #   italian.mkv  about 20 s of Italian speech (AAC)
+#   english_untagged.mkv  english.mkv with no language tag: the engine detects it (BUG-858)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/fixtures/speech"
@@ -27,7 +28,8 @@ ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=30
 ffmpeg -v error -y -i "$TMP/en_a.wav" -i "$TMP/tone.wav" -i "$TMP/en_b.wav" \
   -filter_complex "[0:a][1:a][2:a]concat=n=3:v=0:a=1" -c:a aac -b:a 64k -metadata:s:a:0 language=eng "$OUT/english.mkv"
 ffmpeg -v error -y -i "$TMP/it.wav" -c:a aac -b:a 64k -metadata:s:a:0 language=ita "$OUT/italian.mkv"
-for f in english italian; do
+ffmpeg -v error -y -i "$OUT/english.mkv" -c copy -metadata:s:a:0 language=und "$OUT/english_untagged.mkv"
+for f in english italian english_untagged; do
   echo "$f.mkv: $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/$f.mkv") s"
 done
 echo "tone from $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP/en_a.wav") s"
