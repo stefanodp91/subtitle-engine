@@ -13,7 +13,7 @@ namespace {
 
 constexpr int kMaxAudioCtx = kFullAudioCtx;
 constexpr int kAudioCtxPerSecond = 50;  // its frames per second of audio
-constexpr int kAudioCtxPad = 8;         // the margin the feasibility probe used
+constexpr int kAudioCtxPad = 8;         // a margin of frames past the piece's audio
 constexpr int kCentisecondMs = 10;      // whisper's times are in centiseconds
 
 void quiet(enum ggml_log_level, const char*, void*) {}  // the engine writes nothing to stderr

@@ -3,8 +3,15 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`, `v0.8.3`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.8.3 - 2026-12-13
+
+### Changed
+
+- The comments no longer point to a probe made outside this repository: they say the rule itself. No change
+  in behaviour.
 
 ## 0.8.2 - 2026-12-13
 

@@ -40,7 +40,7 @@ struct Token {
   std::u32string low;  // lower case
 };
 
-// The runs of \w characters with the apostrophes inside them, as the probe's loop pattern sees words.
+// The runs of \w characters with the apostrophes inside them, as the loop check sees words.
 std::vector<Token> loopTokens(const std::u32string& t) {
   std::vector<Token> out;
   for (size_t i = 0; i < t.size();) {

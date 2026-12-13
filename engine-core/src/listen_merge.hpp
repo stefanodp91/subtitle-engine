@@ -1,7 +1,6 @@
 #pragma once
 // The double listen: two listens of the same audio, cut in different
-// places, put together stretch by stretch by whisper's confidence, as merge()
-// of probe/double_listen.py in the feasibility probe.
+// places, put together stretch by stretch by whisper's confidence.
 
 #include <cstdint>
 #include <functional>

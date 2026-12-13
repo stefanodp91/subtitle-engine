@@ -1,5 +1,5 @@
 #pragma once
-// The shape of cues on screen, the rules of the feasibility probe: at most
+// The shape of cues on screen: at most
 // maxLines lines of lineChars characters (a long text cut at a sentence end,
 // else at a comma, else at the word nearest the middle, its time shared by the
 // characters), on screen from minOnScreen to maxOnScreen, gap between two cues,
