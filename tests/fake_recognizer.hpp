@@ -21,12 +21,12 @@ struct ScriptCue {
   double sure = 0.9;
   int tokens = 5;
   // Heard only by a piece that starts in [pieceFromMs, pieceToMs]: whisper hears a
-  // stretch differently depending on where its piece starts (BUG-307).
+  // stretch differently depending on where its piece starts.
   int64_t pieceFromMs = INT64_MIN, pieceToMs = INT64_MAX;
   std::string language;  // heard only in a piece heard in this language; empty: in any
 };
 
-// What whisper detects, and how sure it is, in a piece that starts in [fromMs, toMs) (BUG-858).
+// What whisper detects, and how sure it is, in a piece that starts in [fromMs, toMs).
 struct ScriptLanguage {
   int64_t fromMs, toMs;
   std::string language;

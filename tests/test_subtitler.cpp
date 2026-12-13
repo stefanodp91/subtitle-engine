@@ -69,7 +69,7 @@ TEST_F(SubtitlerTest, FirstPieceHeardOnce) {
   EXPECT_EQ(rec.calls().size(), 1u);
 }
 
-// DEC-893: the double listen is off unless the config turns it on.
+// The double listen is off unless the config turns it on.
 TEST_F(SubtitlerTest, DoubleListenOffByDefault) {
   EXPECT_FALSE(SubtitlerConfig{}.second.enabled);
   auto sub = openSubtitler(rec, source, spec());
@@ -275,7 +275,7 @@ TEST_F(SubtitlerTest, StallHearsWhatArrived) {
   EXPECT_LE(step.readyUntilMs, 14000);
   slow.setLimit(INT64_MAX);
   Step after = sub->step();
-  // Short again after a stall (DEC-844); the piece starts where the audio does, which
+  // Short again after a stall; the piece starts where the audio does, which
   // the packets' own times may put less than one frame (20 ms) after the step's start.
   EXPECT_LE(after.readyUntilMs - after.fromMs, 8000 + 20);
 }
@@ -364,7 +364,7 @@ TEST_F(SubtitlerTest, CuesNeverOverlapAcrossPieces) {
   }
 }
 
-// BUG-307: at a piece's end whisper packs words said later into 0.2 s; the next
+// At a piece's end whisper packs words said later into 0.2 s; the next
 // piece starts there and hears them again in their place.
 TEST_F(SubtitlerTest, PackedCueAtPieceEndHeardAgain) {
   for (const bool twice : {false, true}) {

@@ -14,7 +14,7 @@ namespace subtitle_engine {
 
 namespace {
 constexpr double kStageShare = 1.0 / 3;  // each stage's share of a step's progress
-// The rule that fixed a saved audio language: 1, sure or most heard (BUG-858); a file of an earlier rule
+// The rule that fixed a saved audio language: 1, sure or most heard; a file of an earlier rule
 // keeps its cues, and its language is heard again.
 constexpr int kLanguageRule = 1;
 }
@@ -33,7 +33,7 @@ std::unique_ptr<Subtitler> Subtitler::open(SpeechRecognizer& recognizer, MediaSo
     if (auto saved = impl->store->load(impl->spec.mediaId, impl->spec.targetLanguage, impl->spec.storeModel, &ignored)) {
       impl->ready = saved->ranges;
       impl->storedCues = std::move(saved->cues);
-      // A language saved by an engine before BUG-858 may be wrong: heard again.
+      // A language saved by an engine before 0.8.1 may be wrong: heard again.
       if (impl->language.empty() && saved->languageRule >= kLanguageRule) impl->language = saved->audioLanguage;
     }
   }
@@ -101,7 +101,7 @@ void Subtitler::Impl::restartAt(int64_t positionMs) {
 }
 
 // Where the queue would start is ready already (saved before, or a jump back
-// into what was heard): it goes on where that stretch ends, short again (DEC-845).
+// into what was heard): it goes on where that stretch ends, short again.
 void Subtitler::Impl::skipReady() {
   int64_t until;
   {
@@ -178,7 +178,7 @@ Step Subtitler::step() {
   return m.finish(std::move(step), std::move(sentences), heard.readyUntilMs, heard.kind == Piece::Kind::kEnd);
 }
 
-// BUG-858: what was heard since a piece the language was not sure of is neither
+// What was heard since a piece the language was not sure of is neither
 // ready nor saved, in a language that may be wrong and untranslated. Once the
 // language is fixed (the most heard, if the film ended first) it is all heard
 // again in it, from the end of what is ready.

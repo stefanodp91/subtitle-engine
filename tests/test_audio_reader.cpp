@@ -208,7 +208,7 @@ TEST(AudioReader, UnknownCodecIsUnsupported) {
 
 // A film's index (Cues) lists the video only: a start in the middle is found
 // through it, not by reading the file from its start, which a download still
-// running has not got (BUG-333: two minutes of waiting in a stream).
+// running has not got (two minutes of waiting in a stream).
 TEST(AudioReader, SeekReadsLittleOfTheFileBeforeThePlace) {
   FileSource source(fixture("video_long.mkv"));
   auto reader = openReader(source);

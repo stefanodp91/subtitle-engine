@@ -20,7 +20,7 @@ std::optional<int64_t> rehearFrom(const std::vector<HeardCue>& cues, int64_t pie
     at = c.startMs;
   }
   if (!at) return at;
-  // BUG-310: a cue that crosses the point is heard again too, from its start.
+  // A cue that crosses the point is heard again too, from its start.
   for (bool moved = true; moved;) {
     moved = false;
     for (const auto& h : cues)

@@ -1,5 +1,5 @@
 #pragma once
-// BUG-858, DEC-1160: the audio's language when the track does not say it. A
+// The audio's language when the track does not say it. A
 // piece with speech whisper is sure enough of fixes it at once; otherwise each
 // such piece votes, and after the last try the language most heard wins (ties:
 // the one whisper was surest of, summed over its votes).
