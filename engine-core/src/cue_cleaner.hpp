@@ -1,5 +1,5 @@
 #pragma once
-// The cleaning of heard cues, the rules of the feasibility probe: sounds and
+// The cleaning of heard cues: sounds and
 // songs, a text equal to the one before (unless said again after a pause),
 // loops of the model, a block heard twice, another subtitle's credits, cues of
 // only the prompt's names.

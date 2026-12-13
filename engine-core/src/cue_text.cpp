@@ -72,7 +72,7 @@ std::string encode(const std::u32string& text) {
 
 bool isLetter(char32_t c) {
   if (c < 0x80) return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '\'';
-  if (c < 0x100) return c >= 0xC0;  // À-ÿ, as the probe
+  if (c < 0x100) return c >= 0xC0;  // À-ÿ
   return !isPunctuationBlock(c);
 }
 

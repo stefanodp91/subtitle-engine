@@ -1,5 +1,5 @@
 #pragma once
-// Where a piece of audio ends, the rule of the feasibility probe: the pieces
+// Where a piece of audio ends: the pieces
 // after the start or a jump grow from firstPiece to piece; the first one closes
 // at its first pause after firstCut; the others at their last pause after
 // min(cutMin, piece / 2), or at their full length.
