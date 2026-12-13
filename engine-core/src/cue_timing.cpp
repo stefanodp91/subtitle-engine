@@ -5,7 +5,7 @@
 namespace subtitle_engine {
 
 Cue alignCue(const Cue& heard, int64_t firstWordMs, int64_t lastWordMs, int64_t audioEndMs, const TimingRules& rules) {
-  // BUG-310: no time past the piece's audio, whisper's own included.
+  // No time past the piece's audio, whisper's own included.
   Cue in = heard;
   if (in.endMs > audioEndMs) {
     in.endMs = audioEndMs;

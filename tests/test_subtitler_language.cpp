@@ -1,4 +1,4 @@
-// BUG-858: the audio's language, when the track does not say it, is fixed only
+// The audio's language, when the track does not say it, is fixed only
 // from a piece whisper is sure of; the pieces heard before are not ready, not
 // saved, and are heard again in the language fixed.
 
@@ -192,7 +192,7 @@ SubtitlerSpec storedSpec(const std::string& path) {
 
 }  // namespace
 
-// A language saved by an engine before BUG-858 may be wrong: it is heard again, the cues stay.
+// A language saved by an engine before 0.8.1 may be wrong: it is heard again, the cues stay.
 TEST_F(LanguageTest, SavedLanguageWithoutRuleIsHeardAgain) {
   const std::string path = folder("no_rule") + "/subtitles.json";
   writeStore(path, "jw", -1);

@@ -4,7 +4,7 @@
 # with the engine. macOS only; needs ffmpeg.
 #   english.mkv  about 70 s: English speech, 30 s of a plain tone, English speech (AAC)
 #   italian.mkv  about 20 s of Italian speech (AAC)
-#   english_untagged.mkv  english.mkv with no language tag: the engine detects it (BUG-858)
+#   english_untagged.mkv  english.mkv with no language tag: the engine detects it
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/fixtures/speech"

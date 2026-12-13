@@ -336,7 +336,7 @@ bool haveUntagged() { return haveSpeech() && exists(fixture("speech/english_unta
 
 }  // namespace
 
-// BUG-858: a step whose piece decided the language says how sure whisper was and how many pieces voted.
+// A step whose piece decided the language says how sure whisper was and how many pieces voted.
 TEST(SubtitlerCapi, StepSaysHowSureTheLanguageIs) {
   if (!haveUntagged()) GTEST_SKIP() << "run scripts/fetch_test_models.sh and scripts/make_speech_fixtures.sh";
   json step = firstUntaggedStep({{"target_language", "en"}});

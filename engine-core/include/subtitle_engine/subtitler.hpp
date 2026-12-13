@@ -24,18 +24,18 @@ struct SubtitlerConfig {
   JoinRules join;
   FormatRules format;
   DoubleListenRules second;
-  RehearRules rehear;                              // BUG-307
-  std::chrono::milliseconds stall{20000};          // DEC-843
+  RehearRules rehear;
+  std::chrono::milliseconds stall{20000};
   std::chrono::milliseconds waitPoll{200};
   std::chrono::milliseconds readAhead{60000};      // how much audio is decoded ahead of the queue
   // How far ahead of where the queue goes on a seek is no jump (the listening is only behind); 0: none.
   std::chrono::milliseconds jumpMargin{0};
-  std::vector<std::string> retryLanguages{"ja"};   // DEC-847
-  // BUG-858, DEC-1160: a language detected (the track says none) is fixed from a piece with speech whisper
+  std::vector<std::string> retryLanguages{"ja"};
+  // A language detected (the track says none) is fixed from a piece with speech whisper
   // is this sure of; never sure, after this many pieces with speech the language most heard wins.
   double languageSure = 0.5;
   int languageTries = 3;
-  // DEC-1161: the encoder's length the language is detected on, only for a piece the voice detector hears
+  // The encoder's length the language is detected on, only for a piece the voice detector hears
   // speech in (0: the piece's own); after languageWordlessTries such pieces in a row with no words, the
   // piece's own again until one votes (music taken for speech pays no more).
   int languageDetectCtx = 750;
@@ -48,7 +48,7 @@ struct SubtitlerSpec {
   std::string trackLanguage;   // ISO 639-2 of the track to hear; empty: the file's default track and its tag
   std::string prompt;          // the characters' names
   std::string storePath;       // where the subtitles generated so far are kept; empty: nowhere
-  std::string mediaId;         // the fingerprint of the film's version, from the caller (DEC-858)
+  std::string mediaId;         // the fingerprint of the film's version, from the caller
   std::string storeModel;      // what makes the cues, as the caller names it: a file of another model is heard again
   SubtitlerConfig config;
 };
@@ -66,7 +66,7 @@ struct StepTiming {
   int64_t speechMs = -1;      // the speech the detector found in the piece; -1 if it was not asked
   bool reheard = false;       // a cue packed denser than speech cut the piece back, to be heard again
   double languageSure = -1;   // how sure whisper was of the language it detected in the step's pieces; -1: none detected
-  int languageVotes = 0;      // the pieces with speech that voted for the audio's language so far (BUG-858)
+  int languageVotes = 0;      // the pieces with speech that voted for the audio's language so far
 };
 
 struct Step {

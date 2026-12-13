@@ -71,7 +71,7 @@ std::optional<int64_t> firstCutWhenArriving(const std::vector<int64_t>& arrivals
 
 }  // namespace
 
-// BUG-311: the first cut does not depend on when the audio arrived.
+// The first cut does not depend on when the audio arrived.
 TEST(PieceCutter, FirstCutSameWhateverTheArrival) {
   EXPECT_EQ(firstCutWhenArriving({3200, 3700}), 3100);
   EXPECT_EQ(firstCutWhenArriving({2000, 2500, 3000, 3700}), 3100);

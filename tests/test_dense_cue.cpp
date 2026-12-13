@@ -54,7 +54,7 @@ TEST(DenseCue, CountsCodePoints) {
   EXPECT_EQ(from({cue(7800, 8000, "こんにちは、元気ですか。")}), std::nullopt);
 }
 
-// BUG-310: a cue that started before the packed one and ends after it is heard again
+// A cue that started before the packed one and ends after it is heard again
 // too, from its start, or part of it would come out past the stretch.
 TEST(DenseCue, CrossingCueHeardAgainToo) {
   const std::string longLine = "Emo, listen, but, Emo, look, but... listen. You have to learn to listen.";

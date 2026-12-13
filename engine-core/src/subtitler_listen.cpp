@@ -1,5 +1,5 @@
 // The listening side of the queue: where a piece ends, hearing it, and the
-// double listen (DEC-886) put together stretch by stretch.
+// double listen put together stretch by stretch.
 
 #include <algorithm>
 #include <chrono>
@@ -87,7 +87,7 @@ Piece Subtitler::Impl::waitPiece(Cursor& cursor, const PieceRules& rules, const 
     };
     std::optional<int64_t> cut;
     bool stalled = false;
-    if (cursor.sinceRamp == 0)  // BUG-311: at fixed points of the piece, whenever the audio came
+    if (cursor.sinceRamp == 0)  // at fixed points of the piece, whenever the audio came
       cut = firstCutPoint(rules, buffered, &cursor.lastProbeMs,
                           [&](int64_t untilMs) { return speechTo(cursor.atMs + untilMs); });
     if (!cut && st.ended) {
@@ -127,12 +127,12 @@ Piece Subtitler::Impl::waitPiece(Cursor& cursor, const PieceRules& rules, const 
 // is fixed by the track or by the pieces with speech: whisper's words and the
 // voice detector's too, since on music whisper may write a line of one repeated
 // letter in a language it made up; and whisper sure enough of it, or the most
-// heard after the tries (BUG-858). While the language is not fixed, the voice
+// heard after the tries. While the language is not fixed, the voice
 // detector runs on the piece before it is heard (40-100 ms on a phone): only a
 // piece with speech detects the language on the longer encoder, and not after
-// languageWordlessTries such pieces in a row with no words (DEC-1161); after a
+// languageWordlessTries such pieces in a row with no words; after a
 // vote whisper was not sure of, a piece with no speech is not heard at all: held
-// anyway, it is heard once the language is fixed (DEC-1162). Second
+// anyway, it is heard once the language is fixed. Second
 // tries at a higher temperature only for the retry languages and never on the
 // first piece.
 bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, const Stale& stale) {
@@ -165,7 +165,7 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   return true;
 }
 
-// BUG-307: when whisper packed a cue of the piece just heard denser than speech,
+// When whisper packed a cue of the piece just heard denser than speech,
 // the piece ends at that cue and the cursor goes back there: the cue and the ones
 // after it are heard again by the next piece.
 void Subtitler::Impl::rehearDense(Piece& piece, std::vector<HeardCue>* cues, size_t heardFrom, Cursor& cursor) {
@@ -219,7 +219,7 @@ Listened Subtitler::Impl::listen(const Stale& stale) {
     carryFirst.clear();
     return out;
   }
-  if (p1.ramp) {  // the first piece after the start, a jump or a stall is heard once (DEC-841)
+  if (p1.ramp) {  // the first piece after the start, a jump or a stall is heard once
     second = {p1.endMs, 1, -1};
   } else {
     PieceRules rules = cfg.pieces;
