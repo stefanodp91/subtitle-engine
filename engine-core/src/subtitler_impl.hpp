@@ -13,6 +13,7 @@
 #include "audio_feed.hpp"
 #include "cue_cleaner.hpp"
 #include "cue_formatter.hpp"
+#include "language_vote.hpp"
 #include "subtitle_engine/ready_ranges.hpp"
 #include "subtitle_engine/subtitle_store.hpp"
 #include "subtitle_engine/subtitler.hpp"
@@ -46,7 +47,7 @@ struct Listened {  // what one step heard, merged and final
 struct Subtitler::Impl {
   Impl(SpeechRecognizer& r, SubtitlerSpec s, Progress p)
       : recognizer(r), spec(std::move(s)), progress(std::move(p)), cleaner(spec.config.cleanup, spec.prompt),
-        formatter(spec.config.format) {}
+        formatter(spec.config.format), vote(spec.config.languageSure, spec.config.languageTries) {}
 
   // subtitler_listen.cpp
   Listened listen(const Stale& stale);
@@ -60,6 +61,7 @@ struct Subtitler::Impl {
   void restartAt(int64_t positionMs);
   void skipReady();
   bool save(const std::vector<Cue>& cues, std::string* errorCode);
+  Step holdUnsure(Step step, bool atEnd);
   Step finish(Step step, std::vector<Sentence> sentences, int64_t readyUntilMs, bool ended);
 
   SpeechRecognizer& recognizer;
@@ -88,6 +90,8 @@ struct Subtitler::Impl {
   Cursor first, second;
   std::vector<HeardCue> carryFirst, carrySecond;  // heard, in stretches not final yet
   std::string language;                           // whisper's code, once known
+  LanguageVote vote;                              // while it is not (BUG-858)
+  bool unsure = false;  // a piece with speech was heard before the language was sure: what follows is not ready
   int heardPieces = 0;
   std::atomic<int64_t> nextFromMs{0};  // read by seek() on any thread
   bool ended = false;

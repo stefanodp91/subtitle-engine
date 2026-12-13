@@ -33,6 +33,7 @@ struct HeardCue {   // the double listen chooses by whisper's confidence (DEC-88
 struct Heard {
   std::vector<HeardCue> cues;
   std::string detectedLanguage;  // whisper's guess, or the language asked for
+  double languageSure = 1;       // how sure whisper is of its guess (BUG-858); 1 for a language asked for
   bool spoken = false;           // some cue has words, not only "(music)" or "♪"
   bool cancelled = false;
 };

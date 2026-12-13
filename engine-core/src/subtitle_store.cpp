@@ -68,6 +68,7 @@ std::optional<StoredSubtitles> SubtitleStore::load(const std::string& mediaId, c
     out.model = j.at("model").get<std::string>();
     out.targetLanguage = j.at("target_language").get<std::string>();
     out.audioLanguage = j.at("audio_language").get<std::string>();
+    out.languageRule = j.value("language_rule", 0);
     for (const auto& r : j.at("ranges")) out.ranges.add(r.at(0).get<int64_t>(), r.at(1).get<int64_t>());
     for (const auto& c : j.at("cues"))
       out.cues.push_back({c.at("start_ms").get<int64_t>(), c.at("end_ms").get<int64_t>(), c.at("text").get<std::string>()});
@@ -91,6 +92,7 @@ bool SubtitleStore::save(const StoredSubtitles& s, std::string* errorCode) const
                       {"media_id", s.mediaId},
                       {"target_language", s.targetLanguage},
                       {"audio_language", s.audioLanguage},
+                      {"language_rule", s.languageRule},
                       {"model", s.model},
                       {"ranges", nlohmann::json::array()},
                       {"cues", nlohmann::json::array()}};

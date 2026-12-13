@@ -14,6 +14,9 @@ namespace subtitle_engine {
 
 namespace {
 constexpr double kStageShare = 1.0 / 3;  // each stage's share of a step's progress
+// The rule that fixed a saved audio language: 1, sure or most heard (BUG-858); a file of an earlier rule
+// keeps its cues, and its language is heard again.
+constexpr int kLanguageRule = 1;
 }
 
 std::unique_ptr<Subtitler> Subtitler::open(SpeechRecognizer& recognizer, MediaSource& source, SubtitlerSpec spec,
@@ -30,7 +33,8 @@ std::unique_ptr<Subtitler> Subtitler::open(SpeechRecognizer& recognizer, MediaSo
     if (auto saved = impl->store->load(impl->spec.mediaId, impl->spec.targetLanguage, impl->spec.storeModel, &ignored)) {
       impl->ready = saved->ranges;
       impl->storedCues = std::move(saved->cues);
-      if (impl->language.empty()) impl->language = saved->audioLanguage;
+      // A language saved by an engine before BUG-858 may be wrong: heard again.
+      if (impl->language.empty() && saved->languageRule >= kLanguageRule) impl->language = saved->audioLanguage;
     }
   }
   return std::unique_ptr<Subtitler>(new Subtitler(std::move(impl)));
@@ -91,6 +95,7 @@ void Subtitler::Impl::restartAt(int64_t positionMs) {
   cleaner.reset();
   previous.reset();
   waiting.reset();
+  unsure = false;
   nextFromMs = positionMs;
   ended = false;
 }
@@ -118,6 +123,7 @@ bool Subtitler::Impl::save(const std::vector<Cue>& cues, std::string* errorCode)
   s.mediaId = spec.mediaId;
   s.targetLanguage = spec.targetLanguage;
   s.audioLanguage = language;
+  s.languageRule = kLanguageRule;
   s.model = spec.storeModel;
   {
     std::lock_guard<std::mutex> lock(readyMutex);
@@ -167,8 +173,31 @@ Step Subtitler::step() {
     step.errorCode = heard.error;
     return step;
   }
+  if (m.unsure) return m.holdUnsure(std::move(step), heard.kind == Piece::Kind::kEnd);
   std::vector<Sentence> sentences = joinSentences(m.cleaner.clean(std::move(heard.cues)), m.spec.config.join);
   return m.finish(std::move(step), std::move(sentences), heard.readyUntilMs, heard.kind == Piece::Kind::kEnd);
+}
+
+// BUG-858: what was heard since a piece the language was not sure of is neither
+// ready nor saved, in a language that may be wrong and untranslated. Once the
+// language is fixed (the most heard, if the film ended first) it is all heard
+// again in it, from the end of what is ready.
+Step Subtitler::Impl::holdUnsure(Step step, bool atEnd) {
+  if (language.empty() && atEnd) language = vote.winner();
+  const int64_t from = nextFromMs;
+  if (!language.empty()) {
+    restartAt(from);
+    feed->seek(from);
+    for (const Cue& c : storedCues)
+      if (c.startMs < from) previous = c;
+  } else {
+    feed->dropBefore(std::min(first.atMs, spec.config.second.enabled ? second.atMs : first.atMs), stepFeedSeeks);
+  }
+  step.status = StepStatus::kCues;
+  step.audioLanguage = language;
+  step.readyUntilMs = from;
+  report(Stage::kTranslating, 1.0);
+  return step;
 }
 
 // Translates when the audio is not in the language asked for (asking for a

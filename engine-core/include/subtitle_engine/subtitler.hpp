@@ -31,6 +31,10 @@ struct SubtitlerConfig {
   // How far ahead of where the queue goes on a seek is no jump (the listening is only behind); 0: none.
   std::chrono::milliseconds jumpMargin{0};
   std::vector<std::string> retryLanguages{"ja"};   // DEC-847
+  // BUG-858, DEC-1160: a language detected (the track says none) is fixed from a piece with speech whisper
+  // is this sure of; never sure, after this many pieces with speech the language most heard wins.
+  double languageSure = 0.5;
+  int languageTries = 3;
   float temperatureInc = 0.2f;
 };
 
@@ -56,6 +60,8 @@ struct StepTiming {
   int64_t pieceMs = -1;       // the media the piece covered, before a packed cue cut it back
   int64_t speechMs = -1;      // the speech the detector found in the piece; -1 if it was not asked
   bool reheard = false;       // a cue packed denser than speech cut the piece back, to be heard again
+  double languageSure = -1;   // how sure whisper was of the language it detected in the step's pieces; -1: none detected
+  int languageVotes = 0;      // the pieces with speech that voted for the audio's language so far (BUG-858)
 };
 
 struct Step {

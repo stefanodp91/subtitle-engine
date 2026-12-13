@@ -102,6 +102,40 @@ TEST_F(ListenerTest, DetectsOnTheWholePieceAfterAShortOne) {
   EXPECT_NE(allText(heard).find("snow"), std::string::npos) << allText(heard);
 }
 
+// How sure whisper is of the language it detected; 1 for a language asked for (BUG-858).
+TEST_F(ListenerTest, ReportsLanguageSure) {
+  auto audio = samples("speech/english.mkv", 0, 8000);
+  Heard heard = listener_->hear(audio.data(), audio.size(), 0, {});
+  EXPECT_GT(heard.languageSure, 0.5);
+  EXPECT_LE(heard.languageSure, 1.0);
+  HearOptions asked;
+  asked.language = "en";
+  EXPECT_EQ(listener_->hear(audio.data(), audio.size(), 0, asked).languageSure, 1.0);
+}
+
+// BUG-858: the language is detected with the encoder on 30 s, as whisper was
+// trained, not on the short piece's length the words are heard with. On this
+// piece (the last words, then the tone) the short encoder heard Indonesian.
+TEST_F(ListenerTest, DetectsTheLanguageOnTheFullContext) {
+  auto audio = samples("speech/english.mkv", 28000, 2500);
+  Heard heard = listener_->hear(audio.data(), audio.size(), 28000, {});
+  EXPECT_EQ(heard.detectedLanguage, "en");
+  EXPECT_GT(heard.languageSure, 0.0);
+  EXPECT_LT(heard.languageSure, 1.0);
+}
+
+// The words keep the piece's own encoder length after a detection on 30 s, and
+// after a piece heard in a language asked for: the same text either way.
+TEST_F(ListenerTest, HearsTheSameAfterADetection) {
+  auto audio = samples("speech/english.mkv", 0, 8000);
+  HearOptions asked;
+  asked.language = "en";
+  const std::string before = allText(listener_->hear(audio.data(), audio.size(), 0, asked));
+  listener_->hear(audio.data(), audio.size(), 0, {});
+  const std::string after = allText(listener_->hear(audio.data(), audio.size(), 0, asked));
+  EXPECT_EQ(before, after);
+}
+
 // A piece with no samples, after one with speech: whisper.cpp would decode the
 // audio of the call before again (it keeps its spectrogram) and abort in the word
 // timing; the listener hears nothing instead.

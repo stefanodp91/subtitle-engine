@@ -130,6 +130,7 @@ Heard Listener::hear(const float* samples, size_t count, int64_t startMs, const 
     return heard;
   }
   heard.detectedLanguage = options.language.empty() ? whisper_lang_str(whisper_full_lang_id(ctx)) : options.language;
+  heard.languageSure = options.language.empty() ? whisper_full_lang_prob(ctx) : 1.0;
   const whisper_token eot = whisper_token_eot(ctx);
   const int64_t audioEndMs = startMs + std::llround(seconds * 1000);  // the alignment's padding starts here
   for (int s = 0; s < whisper_full_n_segments(ctx); ++s) {

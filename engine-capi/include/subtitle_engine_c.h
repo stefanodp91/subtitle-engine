@@ -107,7 +107,8 @@ SE_API void se_listener_close(se_listener* listener);
  *   again from the start. Every key of config is optional, with
  *   the engine's defaults: piece_ms, cut_min_ms, first_piece_ms, first_cut_ms, first_pause_min_ms,
  *   first_pause_open_ms, pause_min_ms, min_tail_ms, first_probe_every_ms, stall_ms, wait_poll_ms,
- *   read_ahead_ms, jump_margin_ms (0 by default: no margin), retry_languages, temperature_inc, line_chars, max_lines, min_on_screen_ms,
+ *   read_ahead_ms, jump_margin_ms (0 by default: no margin), retry_languages, temperature_inc,
+ *   language_sure (0.5), language_tries (3), line_chars, max_lines, min_on_screen_ms,
  *   max_on_screen_ms, gap_ms, min_length_ms, slack_ms, cut_margin, break_slack, loop_min_repeats,
  *   loop_keep, loop_phrase_chars, duplicate_window_ms, duplicate_min_words, duplicate_look_back,
  *   repeat_pause_ms, prompt_share, prompt_min_words, prompt_name_min_chars, credit_patterns,
@@ -133,8 +134,13 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
  * the piece: the audio's bytes and the speech detector's probes), "speech_probe_ms" (of which the
  * detector), "hear_ms" (the recognizer), "translate_ms", "piece_ms" (the media the piece covered,
  * before a packed cue cut it back), "speech_ms" (the speech found in the piece; -1 if not asked),
- * "reheard" (a cue packed denser than speech cut the piece back)}, for diagnostics; or NULL with
- * code io_error,
+ * "reheard" (a cue packed denser than speech cut the piece back), "language_sure" (how sure whisper
+ * was of the language it detected in the step's pieces with speech; -1 when none voted), "language_votes"
+ * (the pieces with speech that voted for the audio's language so far)}, for diagnostics. When the track
+ * does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
+ * language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
+ * "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
+ * fixed. Or NULL with code io_error,
  * no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error. */
 SE_API char* se_subtitler_step(se_subtitler* subtitler, char** error_json);
 

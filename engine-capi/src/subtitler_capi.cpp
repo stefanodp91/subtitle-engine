@@ -65,6 +65,8 @@ SubtitlerConfig configFrom(const json& c) {
   take(c, "temperature_inc", &cfg.temperatureInc);
   take(c, "double_listen", &cfg.second.enabled);
   take(c, "retry_languages", &cfg.retryLanguages);
+  take(c, "language_sure", &cfg.languageSure);
+  take(c, "language_tries", &cfg.languageTries);
   take(c, "credit_patterns", &cfg.cleanup.creditPatterns);
   return cfg;
 }
@@ -206,7 +208,9 @@ SE_API char* se_subtitler_step(se_subtitler* subtitler, char** errorJson) try {
                        {"translate_ms", tenth(std::max(0.0, s.timing.translateMs))},
                        {"piece_ms", s.timing.pieceMs},
                        {"speech_ms", s.timing.speechMs},
-                       {"reheard", s.timing.reheard}};
+                       {"reheard", s.timing.reheard},
+                       {"language_sure", s.timing.languageSure < 0 ? -1.0 : std::round(s.timing.languageSure * 1000) / 1000},
+                       {"language_votes", s.timing.languageVotes}};
   }
   return duplicate(toJson(reply));
 } catch (...) {
