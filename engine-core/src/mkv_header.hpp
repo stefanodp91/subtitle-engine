@@ -34,8 +34,9 @@ struct MkvHeader {
 
 /// Reads the header up to the first cluster's ID, and nothing after it when Tracks came before.
 /// Otherwise Tracks is looked for where the SeekHead says, and last from cluster to cluster. A read
-/// that waits or fails on the way is an error, never a shorter list of tracks. errorCode:
-/// bytes_not_there, io_error, not_matroska, no_tracks_element.
+/// that waits or fails on the way is an error, never a shorter list of tracks. Info is read only
+/// before the first cluster: in a film that has it after, the scale of the times stays the usual
+/// 1 ms. errorCode: bytes_not_there, io_error, not_matroska, no_tracks_element.
 bool readHeader(MediaSource& source, MkvHeader* h, std::string* errorCode);
 bool readHeader(const std::string& path, MkvHeader* h, std::string* errorCode);
 

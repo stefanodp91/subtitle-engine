@@ -16,6 +16,7 @@ namespace {
 constexpr uint64_t kSubtitleTrackType = 0x11;
 // A subtitle block never needs more than this once decompressed.
 constexpr size_t kMaxBlockBytes = 1 << 20;
+
 bool isSegmentChild(uint32_t id) {
   return id == kCluster || id == kCues || id == kTags || id == kChapters || id == kAttachments ||
          id == kSeekHead || id == kInfo || id == kTracks;

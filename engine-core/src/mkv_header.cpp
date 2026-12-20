@@ -84,11 +84,12 @@ std::string stopOf(const EbmlReader& r) {
 }
 
 void readTracks(EbmlReader& r, int64_t end, MkvHeader* h) {
-  h->hasTracks = true;
-  forEachChild(r, end, [&](uint32_t id, uint64_t, int64_t entryEnd) {
+  const bool whole = forEachChild(r, end, [&](uint32_t id, uint64_t, int64_t entryEnd) {
     if (id == kTrackEntry) h->tracks.push_back(parseTrackEntry(r, entryEnd));
     return true;
   });
+  // A list cut short keeps the tracks before the cut; with none it says nothing of the film.
+  h->hasTracks = whole || !h->tracks.empty();
 }
 
 // The positions SeekHeads give, from the start of the segment's data.
@@ -132,7 +133,7 @@ bool followPointers(EbmlReader& r, Pointers pointers, MkvHeader* h) {
     if (id == kSeekHead) readSeekHead(r, end, &pointers);
     if (id == kTracks) {
       readTracks(r, end, h);
-      return true;
+      return h->hasTracks;
     }
   }
   return false;
@@ -152,7 +153,7 @@ bool walkToTracks(EbmlReader& r, MkvHeader* h) {
     const int64_t end = r.position() + static_cast<int64_t>(size);
     if (id == kTracks) {
       readTracks(r, end, h);
-      return true;
+      return h->hasTracks;
     }
     if (!r.seek(end)) return false;
   }
@@ -193,7 +194,8 @@ bool readHeader(MediaSource& source, MkvHeader* h, std::string* errorCode) {
     } else if (id == kTracks) {
       readTracks(r, end, h);
     } else if (id == kSeekHead) {
-      readSeekHead(r, end, &pointers);
+      // Read only if the tracks do not come before the film.
+      pointers.seekHeads.push_back(static_cast<uint64_t>(at - h->segmentStart));
     }
     if (!r.seek(end)) break;
   }

@@ -17,7 +17,12 @@ next release.
 
 ### Added
 
-- The code `no_tracks_element`: a Matroska file with no list of its tracks, until now an empty list.
+- The code `no_tracks_element`: a Matroska file with no list of its tracks, or with one cut inside its first
+  track, until now an empty list.
+
+### Known limits
+
+- A film whose Info element too comes after its first cluster is read with the usual scale of the times, 1 ms.
 
 ### Changed
 

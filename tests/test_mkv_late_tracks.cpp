@@ -184,6 +184,35 @@ TEST(MkvLateTracks, ThePointerToTheTracksComesBeforeTheOneToAnotherSeekHead) {
   EXPECT_EQ(error, "");
 }
 
+TEST(MkvLateTracks, AreFoundInASegmentThatDoesNotSayItsSize) {
+  const std::string unknownSize("\x01\xFF\xFF\xFF\xFF\xFF\xFF\xFF", 8);
+  expectTheTrack(write("late_endless_segment.mkv",
+                       element(kEbmlId, "") + kSegmentId + unknownSize + cluster(1) + cluster(2) + tracks()));
+}
+
+TEST(MkvLateTracks, AFilmCutInsideItsLastClusterSaysItHasNoList) {
+  std::string bytes = film(cluster(1) + cluster(2) + tracks());
+  bytes.resize(bytes.size() - tracks().size() - 100);
+  expectError(write("late_cut.mkv", bytes), "no_tracks_element");
+}
+
+TEST(MkvLateTracks, AListCutInsideItsFirstTrackIsNotAnEmptyList) {
+  for (const std::string& whole : {film(tracks()), film(cluster(1) + tracks())}) {
+    std::string bytes = whole;
+    bytes.resize(bytes.size() - 5);
+    expectError(write("late_cut_list.mkv", bytes), "no_tracks_element");
+  }
+}
+
+TEST(MkvLateTracks, ASeekHeadIsReadOnlyWhenItIsNeeded) {
+  // The tracks are before the film: the pointers, however many, say nothing new.
+  const std::string heads = element(kSeekHeadId, std::string(1024 * 1024, '\xEC'));
+  FileSource source(write("huge_seek_head.mkv", film(heads + tracks() + cluster(1))));
+  std::string error;
+  EXPECT_EQ(listSubtitleTracks(source, &error).size(), 1u);
+  EXPECT_LE(source.bytesRead.load(), 128 * 1024);
+}
+
 TEST(MkvLateTracks, WalkingThroughTheFilmReadsLittleOfIt) {
   std::string clusters;
   for (int i = 0; i < 40; ++i) clusters += cluster(i);
