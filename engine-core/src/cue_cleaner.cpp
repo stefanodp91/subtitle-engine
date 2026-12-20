@@ -136,6 +136,8 @@ std::string CueCleaner::trimLoops(const std::string& text) const {
   return ct::encode(out);
 }
 
+bool CueCleaner::mostlyLoop(const std::string& text) const { return trimLoops(text).size() * 2 < text.size(); }
+
 std::vector<Cue> CueCleaner::clean(std::vector<Cue> heard) {
   std::vector<Cue> kept;
   for (Cue& cue : heard) {
