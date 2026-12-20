@@ -48,6 +48,19 @@ TEST(MkvCapi, RejectsNonMatroska) {
   EXPECT_EQ(take(error)["code"], "not_matroska");
 }
 
+TEST(MkvCapi, ReportsAFileWithNoListOfItsTracks) {
+  const std::string path = std::string(SE_TMP) + "/no_list.mkv";
+  std::ofstream(path, std::ios::binary) << std::string("\x1A\x45\xDF\xA3\x80\x18\x53\x80\x67\x80", 10);
+  for (auto* list : {se_mkv_text_tracks, se_mkv_subtitle_tracks}) {
+    char* error = nullptr;
+    EXPECT_EQ(list(path.c_str(), &error), nullptr);
+    ASSERT_NE(error, nullptr);
+    const json answer = take(error);
+    EXPECT_EQ(answer["code"], "no_tracks_element");
+    EXPECT_EQ(answer["message"], "the Matroska file has no list of its tracks");
+  }
+}
+
 TEST(MkvCapi, ReportsMissingTrack) {
   char* error = nullptr;
   EXPECT_EQ(se_mkv_extract(fixture("subs_srt.mkv").c_str(), 9, &error), nullptr);
