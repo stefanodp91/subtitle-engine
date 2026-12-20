@@ -126,6 +126,24 @@ std::u32string squeeze(const std::u32string& text) {
   return out;
 }
 
+bool repeatsSyllable(const std::u32string& text, size_t maxSyllable, size_t minRepeats) {
+  for (size_t syllable = 1; syllable <= maxSyllable && syllable < text.size(); ++syllable) {
+    size_t same = 0;     // the characters in a row equal to the one a syllable before
+    bool word = false;   // whether one of them is a word's: dots and dashes are no syllable
+    for (size_t i = syllable; i < text.size(); ++i) {
+      if (text[i] != text[i - syllable] || isSpace(text[i])) {
+        same = 0;
+        word = false;
+        continue;
+      }
+      ++same;
+      word = word || isWordChar(text[i]);
+      if (word && same >= syllable * (minRepeats - 1)) return true;
+    }
+  }
+  return false;
+}
+
 size_t length(const std::string& utf8) { return decode(utf8).size(); }
 
 }  // namespace subtitle_engine::cue_text

@@ -32,6 +32,49 @@ TEST(CueCleaner, TrimsLoopKeepsTwice) {
   EXPECT_EQ(texts(out), (std::vector<std::string>{"no, no", "no, no, no, no"}));
 }
 
+namespace {
+
+std::string times(const std::string& syllable, int count) {
+  std::string out;
+  for (int i = 0; i < count; ++i) out += syllable;
+  return out;
+}
+
+}  // namespace
+
+// What whisper writes on music it takes for speech: one syllable until its tokens are over.
+TEST(CueCleaner, DropsASyllableRepeatedWithoutEnd) {
+  CueCleaner cleaner(CleanupRules{}, "");
+  auto out = cleaner.clean({cue(0, 1000, "\u0C35\u0C3E" + times("\u0C30\u0C3F", 50)), cue(1000, 2000, times("\u0DC3\u0DD2", 20)),
+                            cue(2000, 3000, "2.5kg " + times("\u02BB\u026A", 50)), cue(3000, 4000, times("a", 40)),
+                            cue(4000, 5000, times("\u0939\u0940\u0930\u093E", 20)), cue(5000, 6000, "Hello.")});
+  EXPECT_EQ(texts(out), std::vector<std::string>{"Hello."});
+}
+
+TEST(CueCleaner, KeepsALaughAndALongCry) {
+  CueCleaner cleaner(CleanupRules{}, "");
+  const std::vector<std::string> said{"N" + times("o", 19) + "!", times("ha", 19), "Mississippi", "Wait" + times(".", 30)};
+  std::vector<Cue> cues;
+  for (size_t i = 0; i < said.size(); ++i) cues.push_back(cue(static_cast<int64_t>(i) * 20000, static_cast<int64_t>(i) * 20000 + 1000, said[i]));
+  EXPECT_EQ(texts(cleaner.clean(cues)), said);
+}
+
+// Words said apart are a loop of words, trimmed and kept, however many they are.
+TEST(CueCleaner, ManyWordsSaidApartAreNoSyllableLoop) {
+  CueCleaner cleaner(CleanupRules{}, "");
+  EXPECT_EQ(texts(cleaner.clean({cue(0, 5000, times("no ", 30))})), std::vector<std::string>{"no, no "});
+}
+
+TEST(CueCleaner, TheLengthOfASyllableLoopComesFromTheRules) {
+  CleanupRules rules;
+  rules.syllableLoopMinRepeats = 5;
+  CueCleaner cleaner(rules, "");
+  EXPECT_TRUE(cleaner.clean({cue(0, 1000, times("ha", 5))}).empty());
+  rules.syllableLoopMinRepeats = 0;  // off
+  CueCleaner off(rules, "");
+  EXPECT_EQ(off.clean({cue(0, 1000, times("ha", 100))}).size(), 1u);
+}
+
 TEST(CueCleaner, DropsRepeatWithinWindow) {
   CueCleaner cleaner(CleanupRules{}, "");
   auto first = cleaner.clean({cue(1000, 2000, "Get out of here."), cue(12000, 13000, "Get out of here.")});

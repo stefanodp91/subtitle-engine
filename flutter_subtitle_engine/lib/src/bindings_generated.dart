@@ -393,7 +393,8 @@ class SubtitleEngineBindings {
   /// does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
   /// language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
   /// "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
-  /// fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then. Or NULL
+  /// fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then, and before
+  /// any vote its cues are kept only in a language whisper is language_sure_no_speech of. Or NULL
   /// with code io_error, no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error.
   ffi.Pointer<ffi.Char> se_subtitler_step(
     ffi.Pointer<se_subtitler> subtitler,

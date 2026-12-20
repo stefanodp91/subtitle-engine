@@ -159,6 +159,56 @@ TEST_F(LanguageTest, MusicDoesNotVote) {
   EXPECT_EQ(run.steps.back().audioLanguage, "en");
 }
 
+// On music with no language known whisper guesses one, and may write a line in it: shown only when it is
+// sure enough of the language. The time of the music is ready all the same.
+TEST_F(LanguageTest, WithNoSpeechALineIsShownOnlyInALanguageWhisperIsSureOf) {
+  rec.script = {{28000, 1000000}};
+  rec.cues = {{2000, 3000, "Vaari."}, {10000, 12000, "Come in."}, {30000, 32000, "Three."}};
+  rec.languages = {{0, 8000, "te", 0.6}, {8000, 24000, "en", 0.8}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  Step first = sub->step();
+  EXPECT_TRUE(first.cues.empty());
+  EXPECT_GT(first.readyUntilMs, 0);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.allText().find("Vaari"), std::string::npos) << run.allText();
+  EXPECT_NE(run.allText().find("Come in."), std::string::npos) << run.allText();
+}
+
+TEST_F(LanguageTest, HowSureWithNoSpeechComesFromTheConfig) {
+  rec.script = {};
+  rec.sure = 0.6;
+  SubtitlerSpec s = spec();
+  s.config.languageSureNoSpeech = 0.55;
+  auto sub = openSubtitler(rec, source, s);
+  EXPECT_NE(stepUntil(*sub, 30000).allText().find("One."), std::string::npos);
+}
+
+// With the language known what whisper hears where the detector hears nobody stays: it is often a
+// voice under the music.
+TEST_F(LanguageTest, WithTheLanguageKnownALineWithNoSpeechStays) {
+  rec.script = {};
+  SubtitlerSpec s = spec();
+  s.trackLanguage = "eng";
+  auto sub = openSubtitler(rec, source, s);
+  sub->setTranslator(&translator);
+  EXPECT_NE(stepUntil(*sub, 30000).allText().find("IT:One."), std::string::npos);
+}
+
+// One syllable without end is no speech: it fixes no language, however sure whisper is of it.
+TEST_F(LanguageTest, ASyllableRepeatedWithoutEndDoesNotVote) {
+  std::string endless;
+  for (int i = 0; i < 50; ++i) endless += "\u0DC3\u0DD2";
+  rec.cues = {{2000, 3000, endless}, {10000, 12000, "Two."}, {30000, 32000, "Three."}};
+  rec.languages = {{0, 8000, "nn", 0.9}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+  EXPECT_EQ(run.allText().find("\u0DC3"), std::string::npos);
+  EXPECT_NE(run.allText().find("IT:Two."), std::string::npos) << run.allText();
+}
+
 // 0.8 is sure by default, not with 0.85; two tries, not three: the second unsure piece fixes the language.
 TEST_F(LanguageTest, ThresholdAndTriesFromTheConfig) {
   rec.languages = {{0, 8000, "en", 0.8}, {8000, 24000, "en", 0.7}};
