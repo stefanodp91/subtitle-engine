@@ -19,6 +19,7 @@ class CueCleaner {  // keeps the cues of the last duplicateWindow across calls
   CueCleaner(CleanupRules rules, std::string promptNames);
   std::vector<Cue> clean(std::vector<Cue> heard);
   void reset();  // after a jump
+  bool mostlyLoop(const std::string& text) const;  // whether trimming its loops takes more than half of it
 
  private:
   bool isPromptOnly(const std::vector<std::u32string>& words) const;

@@ -37,20 +37,21 @@ SE_API char* se_translate(se_translator* translator, const char* lines_json, cha
 
 SE_API void se_translator_close(se_translator* translator);
 
-/* Text subtitle tracks of a Matroska file (read up to the first cluster):
+/* Text subtitle tracks of a Matroska file (read up to the first cluster, or as far as the list
+ * of its tracks when it comes after the film):
  * [{"number":3,"codec":"S_TEXT/UTF8","language":"eng","language_bcp47":"en",
  *   "name":"English","default":true,"forced":false,"hearing_impaired":false}].
- * NULL with *error_json code io_error or not_matroska. */
+ * NULL with *error_json code io_error, not_matroska or no_tracks_element. */
 SE_API char* se_mkv_text_tracks(const char* path, char** error_json);
 
 /* Every subtitle track, text or image, in file order (the order players
  * number their subtitle tracks in), with the fields of se_mkv_text_tracks and
- * "text": true|false. NULL with code io_error or not_matroska. */
+ * "text": true|false. NULL with code io_error, not_matroska or no_tracks_element. */
 SE_API char* se_mkv_subtitle_tracks(const char* path, char** error_json);
 
 /* All cues of one text track: {"complete":true,"cues":[{"start_ms":2000,
  * "end_ms":4000,"text":"…"}]}. complete is false for a file cut short.
- * NULL with code io_error, not_matroska, track_not_found or not_text_track. */
+ * NULL with code io_error, not_matroska, no_tracks_element, track_not_found or not_text_track. */
 SE_API char* se_mkv_extract(const char* path, unsigned long long track_number, char** error_json);
 
 /* Decompresses a .zst file into out_path (written as out_path.part and renamed
@@ -79,11 +80,12 @@ typedef struct se_media_source {
 
 /* The subtitle tracks of a Matroska film read through source (a stream, a download still
  * running), as se_mkv_subtitle_tracks gives them for a path: the header only, up to the first
- * cluster, so nothing near the end of the film is asked for. Bytes not there yet are not
- * waited for: a read that answers SE_READ_WAIT before the header's end gives NULL with code
+ * cluster. Only a film whose list of tracks comes after the film has its end asked for, where
+ * the header points to it, or without a pointer the first bytes of each cluster. Bytes not there
+ * yet are not waited for: a read that answers SE_READ_WAIT on the way gives NULL with code
  * bytes_not_there (ask again once more of the film is there), never a shorter list. The read
  * function is called on the calling thread only, and not after the call returns. NULL with code
- * invalid_argument, bytes_not_there, io_error or not_matroska. */
+ * invalid_argument, bytes_not_there, io_error, not_matroska or no_tracks_element. */
 SE_API char* se_media_subtitle_tracks(const se_media_source* source, char** error_json);
 
 enum { SE_STAGE_AUDIO = 0, SE_STAGE_LISTENING = 1, SE_STAGE_TRANSLATING = 2 };
@@ -108,16 +110,20 @@ SE_API void se_listener_close(se_listener* listener);
  *   the engine's defaults: piece_ms, cut_min_ms, first_piece_ms, first_cut_ms, first_pause_min_ms,
  *   first_pause_open_ms, pause_min_ms, min_tail_ms, first_probe_every_ms, stall_ms, wait_poll_ms,
  *   read_ahead_ms, jump_margin_ms (0 by default: no margin), retry_languages, temperature_inc,
- *   language_sure (0.5, 0 to 1), language_tries (3, at least 1), language_detect_ctx (750, 0 to 1500: the
- *   encoder's length the language is detected on, for a piece with speech; 0 the piece's own),
- *   language_wordless_tries (3, at least 0: after that many pieces in a row with speech and no words,
- *   the piece's own length until one votes), line_chars, max_lines, min_on_screen_ms,
- *   max_on_screen_ms, gap_ms, min_length_ms, slack_ms, cut_margin, break_slack, loop_min_repeats,
- *   loop_keep, loop_phrase_chars, duplicate_window_ms, duplicate_min_words, duplicate_look_back,
- *   repeat_pause_ms, prompt_share, prompt_min_words, prompt_name_min_chars, credit_patterns,
+ *   language_sure (0.5, 0 to 1), language_tries (3, at least 1), language_detect_ctx (750, 0 to
+ *   1500: the encoder's length the language is detected on, for a piece with speech; 0 the piece's
+ *   own), language_wordless_tries (3, at least 0: after that many pieces in a row with speech and no
+ *   words, the piece's own length until one votes), language_sure_no_speech (0.7, 0 to 1: how sure
+ *   whisper must be of its language to keep what it writes on a piece with no speech or a loop of
+ *   words, until the language is fixed), line_chars, max_lines, min_on_screen_ms, max_on_screen_ms,
+ *   gap_ms, min_length_ms, slack_ms, cut_margin, break_slack, loop_min_repeats, loop_keep,
+ *   loop_phrase_chars, syllable_loop_min_repeats (20: a word of one syllable said this many times in
+ *   a row is dropped; 0: never), syllable_loop_chars (4), duplicate_window_ms, duplicate_min_words,
+ *   duplicate_look_back, repeat_pause_ms, prompt_share, prompt_min_words, prompt_name_min_chars,
+ *   credit_patterns,
  *   sentence_pause_ms, double_listen (false by default), second_piece_ms, double_margin, double_fill_sure, loop_ratio,
  *   dense_chars_per_s, dense_min_chars.
- * The four language keys are checked: out of their bounds, the spec is not valid.
+ * The five language keys are checked: out of their bounds, the spec is not valid.
  * progress may be NULL. NULL with code invalid_argument, io_error, no_audio, unsupported_codec or
  * needs_end_of_file. */
 typedef struct se_subtitler se_subtitler;
@@ -144,7 +150,8 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
  * does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
  * language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
  * "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
- * fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then. Or NULL
+ * fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then, and before
+ * any vote its cues are kept only in a language whisper is language_sure_no_speech of. Or NULL
  * with code io_error, no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error. */
 SE_API char* se_subtitler_step(se_subtitler* subtitler, char** error_json);
 

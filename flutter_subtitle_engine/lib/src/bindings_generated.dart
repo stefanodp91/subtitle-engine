@@ -115,10 +115,11 @@ class SubtitleEngineBindings {
   late final _se_translator_close = _se_translator_closePtr
       .asFunction<void Function(ffi.Pointer<se_translator>)>();
 
-  /// Text subtitle tracks of a Matroska file (read up to the first cluster):
+  /// Text subtitle tracks of a Matroska file (read up to the first cluster, or as far as the list
+  /// of its tracks when it comes after the film):
   /// [{"number":3,"codec":"S_TEXT/UTF8","language":"eng","language_bcp47":"en",
   /// "name":"English","default":true,"forced":false,"hearing_impaired":false}].
-  /// NULL with *error_json code io_error or not_matroska.
+  /// NULL with *error_json code io_error, not_matroska or no_tracks_element.
   ffi.Pointer<ffi.Char> se_mkv_text_tracks(
     ffi.Pointer<ffi.Char> path,
     ffi.Pointer<ffi.Pointer<ffi.Char>> error_json,
@@ -145,7 +146,7 @@ class SubtitleEngineBindings {
 
   /// Every subtitle track, text or image, in file order (the order players
   /// number their subtitle tracks in), with the fields of se_mkv_text_tracks and
-  /// "text": true|false. NULL with code io_error or not_matroska.
+  /// "text": true|false. NULL with code io_error, not_matroska or no_tracks_element.
   ffi.Pointer<ffi.Char> se_mkv_subtitle_tracks(
     ffi.Pointer<ffi.Char> path,
     ffi.Pointer<ffi.Pointer<ffi.Char>> error_json,
@@ -172,7 +173,7 @@ class SubtitleEngineBindings {
 
   /// All cues of one text track: {"complete":true,"cues":[{"start_ms":2000,
   /// "end_ms":4000,"text":"…"}]}. complete is false for a file cut short.
-  /// NULL with code io_error, not_matroska, track_not_found or not_text_track.
+  /// NULL with code io_error, not_matroska, no_tracks_element, track_not_found or not_text_track.
   ffi.Pointer<ffi.Char> se_mkv_extract(
     ffi.Pointer<ffi.Char> path,
     int track_number,
@@ -236,11 +237,12 @@ class SubtitleEngineBindings {
 
   /// The subtitle tracks of a Matroska film read through source (a stream, a download still
   /// running), as se_mkv_subtitle_tracks gives them for a path: the header only, up to the first
-  /// cluster, so nothing near the end of the film is asked for. Bytes not there yet are not
-  /// waited for: a read that answers SE_READ_WAIT before the header's end gives NULL with code
+  /// cluster. Only a film whose list of tracks comes after the film has its end asked for, where
+  /// the header points to it, or without a pointer the first bytes of each cluster. Bytes not there
+  /// yet are not waited for: a read that answers SE_READ_WAIT on the way gives NULL with code
   /// bytes_not_there (ask again once more of the film is there), never a shorter list. The read
   /// function is called on the calling thread only, and not after the call returns. NULL with code
-  /// invalid_argument, bytes_not_there, io_error or not_matroska.
+  /// invalid_argument, bytes_not_there, io_error, not_matroska or no_tracks_element.
   ffi.Pointer<ffi.Char> se_media_subtitle_tracks(
     ffi.Pointer<se_media_source> source,
     ffi.Pointer<ffi.Pointer<ffi.Char>> error_json,
@@ -391,7 +393,8 @@ class SubtitleEngineBindings {
   /// does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
   /// language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
   /// "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
-  /// fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then. Or NULL
+  /// fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then, and before
+  /// any vote its cues are kept only in a language whisper is language_sure_no_speech of. Or NULL
   /// with code io_error, no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error.
   ffi.Pointer<ffi.Char> se_subtitler_step(
     ffi.Pointer<se_subtitler> subtitler,

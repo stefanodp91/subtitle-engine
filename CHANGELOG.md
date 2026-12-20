@@ -3,8 +3,36 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`, `v0.8.3`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`, `v0.8.3`, `v0.8.4`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.8.4 - 2026-12-20
+
+### Fixed
+
+- A film that does not say its audio's language could be fixed in a wrong one by music: whisper may write one
+  syllable without end, sure of a language it guessed, and that counted as speech. What the cleaning takes away
+  no longer votes, and a syllable said `syllable_loop_min_repeats` times in a row (20) is taken away.
+- Until the language is fixed, what whisper writes on a piece with no speech, or a line mostly made of a loop, is
+  kept only when it is `language_sure_no_speech` (0.7) of its language: on music it made up lines in other
+  alphabets. A language saved by an earlier version is heard again.
+- A Matroska film whose list of tracks is not before its first cluster (an editor may write it again at the
+  end of the file) was read as a film with no subtitles. Now the list is looked for where the file's
+  SeekHead says, through other SeekHeads too, and without a pointer from cluster to cluster, reading only
+  the first bytes of each. Through a source whose end is not there yet the answer is `bytes_not_there`.
+
+### Added
+
+- The code `no_tracks_element`: a Matroska file with no list of its tracks, or with one cut inside its first
+  track, until now an empty list.
+
+### Known limits
+
+- A film whose Info element too comes after its first cluster is read with the usual scale of the times, 1 ms.
+
+### Changed
+
+- The reading of a film's header has files of its own (`mkv_header`, `mkv_elements`).
 
 ## 0.8.3 - 2026-12-13
 
