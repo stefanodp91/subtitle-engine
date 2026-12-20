@@ -110,16 +110,20 @@ SE_API void se_listener_close(se_listener* listener);
  *   the engine's defaults: piece_ms, cut_min_ms, first_piece_ms, first_cut_ms, first_pause_min_ms,
  *   first_pause_open_ms, pause_min_ms, min_tail_ms, first_probe_every_ms, stall_ms, wait_poll_ms,
  *   read_ahead_ms, jump_margin_ms (0 by default: no margin), retry_languages, temperature_inc,
- *   language_sure (0.5, 0 to 1), language_tries (3, at least 1), language_detect_ctx (750, 0 to 1500: the
- *   encoder's length the language is detected on, for a piece with speech; 0 the piece's own),
- *   language_wordless_tries (3, at least 0: after that many pieces in a row with speech and no words,
- *   the piece's own length until one votes), line_chars, max_lines, min_on_screen_ms,
- *   max_on_screen_ms, gap_ms, min_length_ms, slack_ms, cut_margin, break_slack, loop_min_repeats,
- *   loop_keep, loop_phrase_chars, duplicate_window_ms, duplicate_min_words, duplicate_look_back,
- *   repeat_pause_ms, prompt_share, prompt_min_words, prompt_name_min_chars, credit_patterns,
+ *   language_sure (0.5, 0 to 1), language_tries (3, at least 1), language_detect_ctx (750, 0 to
+ *   1500: the encoder's length the language is detected on, for a piece with speech; 0 the piece's
+ *   own), language_wordless_tries (3, at least 0: after that many pieces in a row with speech and no
+ *   words, the piece's own length until one votes), language_sure_no_speech (0.7, 0 to 1: how sure
+ *   whisper must be of its language to keep what it writes on a piece with no speech or a loop of
+ *   words, until the language is fixed), line_chars, max_lines, min_on_screen_ms, max_on_screen_ms,
+ *   gap_ms, min_length_ms, slack_ms, cut_margin, break_slack, loop_min_repeats, loop_keep,
+ *   loop_phrase_chars, syllable_loop_min_repeats (20: a word of one syllable said this many times in
+ *   a row is dropped; 0: never), syllable_loop_chars (4), duplicate_window_ms, duplicate_min_words,
+ *   duplicate_look_back, repeat_pause_ms, prompt_share, prompt_min_words, prompt_name_min_chars,
+ *   credit_patterns,
  *   sentence_pause_ms, double_listen (false by default), second_piece_ms, double_margin, double_fill_sure, loop_ratio,
  *   dense_chars_per_s, dense_min_chars.
- * The four language keys are checked: out of their bounds, the spec is not valid.
+ * The five language keys are checked: out of their bounds, the spec is not valid.
  * progress may be NULL. NULL with code invalid_argument, io_error, no_audio, unsupported_codec or
  * needs_end_of_file. */
 typedef struct se_subtitler se_subtitler;
@@ -146,7 +150,8 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
  * does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
  * language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
  * "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
- * fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then. Or NULL
+ * fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then, and before
+ * any vote its cues are kept only in a language whisper is language_sure_no_speech of. Or NULL
  * with code io_error, no_audio, unsupported_codec, needs_end_of_file, store_failed or decode_error. */
 SE_API char* se_subtitler_step(se_subtitler* subtitler, char** error_json);
 

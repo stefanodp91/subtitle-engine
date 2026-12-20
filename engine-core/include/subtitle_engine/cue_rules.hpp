@@ -13,6 +13,9 @@ struct CleanupRules {
   int loopMinRepeats = 5;                         // a word or phrase said this many times in a row...
   int loopKeep = 2;                               // ...is kept this many times
   int loopPhraseChars = 42;                       // the longest phrase a loop is looked for in
+  int syllableLoopMinRepeats = 20;                // a word of the same few characters said this many times in a
+                                                  // row is no speech: the cue goes (0: never)
+  int syllableLoopChars = 4;                      // the longest syllable such a loop is looked for in
   std::chrono::milliseconds duplicateWindow{15000};
   int duplicateMinWords = 2;                      // the window rule only for texts of at least this many words
   int duplicateLookBack = 8;                      // the window rule looks at this many cues kept before

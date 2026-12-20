@@ -35,6 +35,9 @@ struct SubtitlerConfig {
   // is this sure of; never sure, after this many pieces with speech the language most heard wins.
   double languageSure = 0.5;
   int languageTries = 3;
+  // Until the language is fixed, what whisper writes on a piece with no speech, or that is mostly a loop, is
+  // kept only when it is this sure of its language: on music it makes up a line in one it guessed.
+  double languageSureNoSpeech = 0.7;
   // The encoder's length the language is detected on, only for a piece the voice detector hears
   // speech in (0: the piece's own); after languageWordlessTries such pieces in a row with no words, the
   // piece's own again until one votes (music taken for speech pays no more).
