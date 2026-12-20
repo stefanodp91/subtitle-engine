@@ -14,9 +14,9 @@ namespace subtitle_engine {
 
 namespace {
 constexpr double kStageShare = 1.0 / 3;  // each stage's share of a step's progress
-// The rule that fixed a saved audio language: 1, sure or most heard; a file of an earlier rule
-// keeps its cues, and its language is heard again.
-constexpr int kLanguageRule = 1;
+// The rule that fixed a saved audio language: 1, sure or most heard; 2, nothing the cleaning takes
+// away votes; a file of an earlier rule keeps its cues, and its language is heard again.
+constexpr int kLanguageRule = 2;
 }
 
 std::unique_ptr<Subtitler> Subtitler::open(SpeechRecognizer& recognizer, MediaSource& source, SubtitlerSpec spec,

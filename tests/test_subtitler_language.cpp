@@ -159,6 +159,105 @@ TEST_F(LanguageTest, MusicDoesNotVote) {
   EXPECT_EQ(run.steps.back().audioLanguage, "en");
 }
 
+// On music with no language known whisper guesses one, and may write a line in it: shown only when it is
+// sure enough of the language. The time of the music is ready all the same.
+TEST_F(LanguageTest, WithNoSpeechALineIsShownOnlyInALanguageWhisperIsSureOf) {
+  rec.script = {{28000, 1000000}};
+  rec.cues = {{2000, 3000, "Vaari."}, {10000, 12000, "Come in."}, {30000, 32000, "Three."}};
+  rec.languages = {{0, 8000, "te", 0.6}, {8000, 24000, "en", 0.8}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  Step first = sub->step();
+  EXPECT_TRUE(first.cues.empty());
+  EXPECT_GT(first.readyUntilMs, 0);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.allText().find("Vaari"), std::string::npos) << run.allText();
+  EXPECT_NE(run.allText().find("Come in."), std::string::npos) << run.allText();
+}
+
+TEST_F(LanguageTest, HowSureWithNoSpeechComesFromTheConfig) {
+  rec.script = {};
+  rec.sure = 0.6;
+  SubtitlerSpec s = spec();
+  s.config.languageSureNoSpeech = 0.55;
+  auto sub = openSubtitler(rec, source, s);
+  EXPECT_NE(stepUntil(*sub, 30000).allText().find("One."), std::string::npos);
+}
+
+// With the language known what whisper hears where the detector hears nobody stays: it is often a
+// voice under the music.
+TEST_F(LanguageTest, WithTheLanguageKnownALineWithNoSpeechStays) {
+  rec.script = {};
+  SubtitlerSpec s = spec();
+  s.trackLanguage = "eng";
+  auto sub = openSubtitler(rec, source, s);
+  sub->setTranslator(&translator);
+  EXPECT_NE(stepUntil(*sub, 30000).allText().find("IT:One."), std::string::npos);
+}
+
+// One syllable without end is no speech: it fixes no language, however sure whisper is of it.
+TEST_F(LanguageTest, ASyllableRepeatedWithoutEndDoesNotVote) {
+  std::string endless;
+  for (int i = 0; i < 50; ++i) endless += "\u0DC3\u0DD2";
+  rec.cues = {{2000, 3000, endless}, {10000, 12000, "Two."}, {30000, 32000, "Three."}};
+  rec.languages = {{0, 8000, "nn", 0.9}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+  EXPECT_EQ(run.allText().find("\u0DC3"), std::string::npos);
+  EXPECT_NE(run.allText().find("IT:Two."), std::string::npos) << run.allText();
+}
+
+// Exactly as sure as asked is sure enough.
+TEST_F(LanguageTest, WithNoSpeechTheThresholdItselfIsEnough) {
+  rec.script = {};
+  rec.sure = 0.7;
+  auto sub = openSubtitler(rec, source, spec());
+  EXPECT_NE(stepUntil(*sub, 30000).allText().find("One."), std::string::npos);
+}
+
+// Words repeated without end over a voice: they vote only when whisper is sure of the language.
+TEST_F(LanguageTest, WordsRepeatedWithoutEndVoteOnlyInASureLanguage) {
+  std::string endless = "aga";
+  for (int i = 0; i < 50; ++i) endless += " aga";
+  rec.cues = {{2000, 3000, endless}, {10000, 12000, "Two."}, {30000, 32000, "Three."}};
+  rec.languages = {{0, 8000, "hi", 0.6}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+  EXPECT_EQ(run.allText().find("aga"), std::string::npos) << run.allText();
+
+  rec.languages = {{0, 8000, "fr", 0.9}};
+  auto sure = openSubtitler(rec, source, spec());
+  sure->setTranslator(&translator);
+  EXPECT_EQ(sure->step().audioLanguage, "fr");
+}
+
+// With the double listen too, what is not kept leaves the time of the music ready.
+TEST_F(LanguageTest, WithTheDoubleListenMusicWithNoSpeechIsReadyWithNoLines) {
+  rec.script = {};
+  rec.sure = 0.6;
+  SubtitlerSpec s = spec();
+  s.config.second.enabled = true;
+  auto sub = openSubtitler(rec, source, s);
+  StepsRun run = stepUntil(*sub, 30000);
+  EXPECT_EQ(run.allText(), "");
+  EXPECT_GE(sub->readyUntil(0), 30000);
+}
+
+// A line packed into a moment makes the piece end there, to hear it again: not when it is not kept.
+TEST_F(LanguageTest, APackedLineNotKeptIsNotHeardAgain) {
+  rec.script = {};
+  rec.sure = 0.6;
+  rec.cues = {{2000, 2050, "(a long and dramatic music)"}};
+  auto sub = openSubtitler(rec, source, spec());
+  Step first = sub->step();
+  EXPECT_FALSE(first.timing.reheard);
+  EXPECT_GT(first.readyUntilMs, 5000);
+}
+
 // 0.8 is sure by default, not with 0.85; two tries, not three: the second unsure piece fixes the language.
 TEST_F(LanguageTest, ThresholdAndTriesFromTheConfig) {
   rec.languages = {{0, 8000, "en", 0.8}, {8000, 24000, "en", 0.7}};
@@ -206,7 +305,7 @@ TEST_F(LanguageTest, SavedLanguageWithoutRuleIsHeardAgain) {
 
 TEST_F(LanguageTest, SavedLanguageWithRuleIsKept) {
   const std::string path = folder("rule") + "/subtitles.json";
-  writeStore(path, "fr", 1);
+  writeStore(path, "fr", 2);
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   sub->step();
@@ -214,9 +313,18 @@ TEST_F(LanguageTest, SavedLanguageWithRuleIsKept) {
   EXPECT_EQ(rec.calls().front().language, "fr");
 }
 
+// Fixed by the rule of an earlier engine, which music could lead astray: heard again.
+TEST_F(LanguageTest, SavedLanguageOfTheRuleBeforeIsHeardAgain) {
+  const std::string path = folder("rule_before") + "/subtitles.json";
+  writeStore(path, "fr", 1);
+  auto sub = openSubtitler(rec, source, storedSpec(path));
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "en");
+}
+
 TEST_F(LanguageTest, SavedEmptyLanguageIsHeardAgain) {
   const std::string path = folder("empty") + "/subtitles.json";
-  writeStore(path, "", 1);
+  writeStore(path, "", 2);
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   Step s = sub->step();
@@ -230,5 +338,5 @@ TEST_F(LanguageTest, SavesTheLanguageRule) {
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   sub->step();
-  EXPECT_NE(readAll(path).find(R"("language_rule":1)"), std::string::npos) << readAll(path);
+  EXPECT_NE(readAll(path).find(R"("language_rule":2)"), std::string::npos) << readAll(path);
 }

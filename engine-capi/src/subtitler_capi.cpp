@@ -62,6 +62,8 @@ SubtitlerConfig configFrom(const json& c) {
                            {"cut_margin", &cfg.format.cutMargin}, {"break_slack", &cfg.format.breakSlack},
                            {"loop_min_repeats", &cfg.cleanup.loopMinRepeats}, {"loop_keep", &cfg.cleanup.loopKeep},
                            {"loop_phrase_chars", &cfg.cleanup.loopPhraseChars},
+                           {"syllable_loop_min_repeats", &cfg.cleanup.syllableLoopMinRepeats},
+                           {"syllable_loop_chars", &cfg.cleanup.syllableLoopChars},
                            {"duplicate_min_words", &cfg.cleanup.duplicateMinWords},
                            {"duplicate_look_back", &cfg.cleanup.duplicateLookBack},
                            {"prompt_min_words", &cfg.cleanup.promptMinWords},
@@ -76,6 +78,7 @@ SubtitlerConfig configFrom(const json& c) {
   take(c, "double_listen", &cfg.second.enabled);
   take(c, "retry_languages", &cfg.retryLanguages);
   takeWithin(c, "language_sure", 0.0, 1.0, &cfg.languageSure);
+  takeWithin(c, "language_sure_no_speech", 0.0, 1.0, &cfg.languageSureNoSpeech);
   takeWithin(c, "language_tries", 1, INT_MAX, &cfg.languageTries);
   takeWithin(c, "language_detect_ctx", 0, kFullAudioCtx, &cfg.languageDetectCtx);
   takeWithin(c, "language_wordless_tries", 0, INT_MAX, &cfg.languageWordlessTries);

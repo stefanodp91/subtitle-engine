@@ -136,6 +136,8 @@ std::string CueCleaner::trimLoops(const std::string& text) const {
   return ct::encode(out);
 }
 
+bool CueCleaner::mostlyLoop(const std::string& text) const { return trimLoops(text).size() * 2 < text.size(); }
+
 std::vector<Cue> CueCleaner::clean(std::vector<Cue> heard) {
   std::vector<Cue> kept;
   for (Cue& cue : heard) {
@@ -150,6 +152,9 @@ std::vector<Cue> CueCleaner::clean(std::vector<Cue> heard) {
       }
       continue;
     }
+    if (rules_.syllableLoopMinRepeats > 0 && ct::repeatsSyllable(t, static_cast<size_t>(rules_.syllableLoopChars),
+                                                                 static_cast<size_t>(rules_.syllableLoopMinRepeats)))
+      continue;
     const std::string low = lowerAscii(cue.text);
     if (std::any_of(rules_.creditPatterns.begin(), rules_.creditPatterns.end(),
                     [&](const std::string& p) { return low.find(lowerAscii(p)) != std::string::npos; }))
