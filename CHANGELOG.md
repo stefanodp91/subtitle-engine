@@ -13,7 +13,7 @@ next release.
 - A film that does not say its audio's language could be fixed in a wrong one by music: whisper may write one
   syllable without end, sure of a language it guessed, and that counted as speech. What the cleaning takes away
   no longer votes, and a syllable said `syllable_loop_min_repeats` times in a row (20) is taken away.
-- Until the language is fixed, what whisper writes on a piece with no speech, or words repeated without end, is
+- Until the language is fixed, what whisper writes on a piece with no speech, or a line mostly made of a loop, is
   kept only when it is `language_sure_no_speech` (0.7) of its language: on music it made up lines in other
   alphabets. A language saved by an earlier version is heard again.
 - A Matroska film whose list of tracks is not before its first cluster (an editor may write it again at the
