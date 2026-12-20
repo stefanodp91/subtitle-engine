@@ -134,8 +134,8 @@ Piece Subtitler::Impl::waitPiece(Cursor& cursor, const PieceRules& rules, const 
 // vote whisper was not sure of, a piece with no speech is not heard at all: held
 // anyway, it is heard once the language is fixed. Before any vote such a piece
 // is heard, since a voice under the music may escape the detector, but its
-// cues stay only when whisper is sure enough of the language, and so do words
-// repeated without end over a voice. Second
+// cues stay only when whisper is sure enough of the language, and so does a cue
+// that is mostly a loop of words over a voice. Second
 // tries at a higher temperature only for the retry languages and never on the
 // first piece.
 bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, const Stale& stale) {
@@ -157,10 +157,10 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   ++heardPieces;
   if (heard.cancelled || stale()) return false;
   if (options.language.empty() && heard.languageSure < cfg.languageSureNoSpeech) {
-    const bool endless = std::any_of(heard.cues.begin(), heard.cues.end(),
-                                     [&](const HeardCue& c) { return cleaner.mostlyLoop(c.cue.text); });
-    if (voiced && endless) ++wordless;
-    if (!voiced || endless) return true;
+    if (!voiced) return true;
+    heard.cues.erase(std::remove_if(heard.cues.begin(), heard.cues.end(),
+                                    [&](const HeardCue& c) { return cleaner.mostlyLoop(c.cue.text); }),
+                     heard.cues.end());
   }
   // What the cleaning takes away (a syllable without end, a credit) is no speech: it must not vote.
   const bool words = voiced && heard.spoken && keeps(plain(heard.cues));

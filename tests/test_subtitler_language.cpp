@@ -217,8 +217,8 @@ TEST_F(LanguageTest, WithNoSpeechTheThresholdItselfIsEnough) {
   EXPECT_NE(stepUntil(*sub, 30000).allText().find("One."), std::string::npos);
 }
 
-// Words repeated without end over a voice: they vote only when whisper is sure of the language.
-TEST_F(LanguageTest, WordsRepeatedWithoutEndVoteOnlyInASureLanguage) {
+// A line mostly made of a loop of words over a voice: it votes only when whisper is sure of the language.
+TEST_F(LanguageTest, ALoopOfWordsVotesOnlyInASureLanguage) {
   std::string endless = "aga";
   for (int i = 0; i < 50; ++i) endless += " aga";
   rec.cues = {{2000, 3000, endless}, {10000, 12000, "Two."}, {30000, 32000, "Three."}};
@@ -233,6 +233,18 @@ TEST_F(LanguageTest, WordsRepeatedWithoutEndVoteOnlyInASureLanguage) {
   auto sure = openSubtitler(rec, source, spec());
   sure->setTranslator(&translator);
   EXPECT_EQ(sure->step().audioLanguage, "fr");
+}
+
+// Only the looped line goes: the others of the same piece stay, and vote.
+TEST_F(LanguageTest, ALoopOverAVoiceTakesNoOtherLineAway) {
+  rec.cues = {{1000, 1900, "No, no, no, no, no, no!"}, {2000, 3000, "Help me."}, {30000, 32000, "Three."}};
+  rec.languages = {{0, 8000, "en", 0.6}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  Step first = sub->step();
+  EXPECT_EQ(first.audioLanguage, "en");
+  ASSERT_EQ(first.cues.size(), 1u);
+  EXPECT_EQ(first.cues[0].text, "IT:Help me.");
 }
 
 // With the double listen too, what is not kept leaves the time of the music ready.
