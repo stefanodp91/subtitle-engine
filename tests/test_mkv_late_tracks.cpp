@@ -204,6 +204,25 @@ TEST(MkvLateTracks, AListCutInsideItsFirstTrackIsNotAnEmptyList) {
   }
 }
 
+TEST(MkvLateTracks, AListCutInsideItsSecondTrackKeepsTheFirst) {
+  const std::string one = tracks().substr(12), two = tracks("ger").substr(12);  // the entries, without Tracks itself
+  std::string bytes = film(element(kTracksId, one + two));
+  bytes.resize(bytes.size() - 5);
+  expectTheTrack(write("late_cut_second.mkv", bytes));
+}
+
+TEST(MkvLateTracks, ASeekHeadAfterOtherElementsIsFollowedToo) {
+  const std::string before = element(kVoidId, std::string(100, '\0'));
+  const std::string two = cluster(1) + cluster(2);
+  const uint64_t at = before.size() + seekHeadBytes() + two.size();
+  const std::string bytes = film(before + seekHead({{kTracksId, at}}) + two + tracks());
+  FileSource source(write("late_after_void.mkv", bytes));
+  source.zeroBetween(static_cast<int64_t>(dataAt() + at - two.size() + 4), static_cast<int64_t>(dataAt() + at));
+  std::string error;
+  EXPECT_EQ(listSubtitleTracks(source, &error).size(), 1u);
+  EXPECT_EQ(error, "");
+}
+
 TEST(MkvLateTracks, ASeekHeadIsReadOnlyWhenItIsNeeded) {
   // The tracks are before the film: the pointers, however many, say nothing new.
   const std::string heads = element(kSeekHeadId, std::string(1024 * 1024, '\xEC'));
