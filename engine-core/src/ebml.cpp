@@ -18,7 +18,7 @@ bool EbmlReader::seek(int64_t to) {
 
 bool EbmlReader::fill() {
   if (waited_ || failed_ || pos_ >= size_) return false;
-  buffer_.resize(kBufferBytes);
+  buffer_.resize(ahead_);
   const ReadResult r = source_.read(static_cast<uint64_t>(pos_), buffer_.data(), buffer_.size());
   switch (r.status) {
     case ReadStatus::kData:

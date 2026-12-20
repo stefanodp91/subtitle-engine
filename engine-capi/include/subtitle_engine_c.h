@@ -37,20 +37,21 @@ SE_API char* se_translate(se_translator* translator, const char* lines_json, cha
 
 SE_API void se_translator_close(se_translator* translator);
 
-/* Text subtitle tracks of a Matroska file (read up to the first cluster):
+/* Text subtitle tracks of a Matroska file (read up to the first cluster, or as far as the list
+ * of its tracks when it comes after the film):
  * [{"number":3,"codec":"S_TEXT/UTF8","language":"eng","language_bcp47":"en",
  *   "name":"English","default":true,"forced":false,"hearing_impaired":false}].
- * NULL with *error_json code io_error or not_matroska. */
+ * NULL with *error_json code io_error, not_matroska or no_tracks_element. */
 SE_API char* se_mkv_text_tracks(const char* path, char** error_json);
 
 /* Every subtitle track, text or image, in file order (the order players
  * number their subtitle tracks in), with the fields of se_mkv_text_tracks and
- * "text": true|false. NULL with code io_error or not_matroska. */
+ * "text": true|false. NULL with code io_error, not_matroska or no_tracks_element. */
 SE_API char* se_mkv_subtitle_tracks(const char* path, char** error_json);
 
 /* All cues of one text track: {"complete":true,"cues":[{"start_ms":2000,
  * "end_ms":4000,"text":"…"}]}. complete is false for a file cut short.
- * NULL with code io_error, not_matroska, track_not_found or not_text_track. */
+ * NULL with code io_error, not_matroska, no_tracks_element, track_not_found or not_text_track. */
 SE_API char* se_mkv_extract(const char* path, unsigned long long track_number, char** error_json);
 
 /* Decompresses a .zst file into out_path (written as out_path.part and renamed
@@ -79,11 +80,12 @@ typedef struct se_media_source {
 
 /* The subtitle tracks of a Matroska film read through source (a stream, a download still
  * running), as se_mkv_subtitle_tracks gives them for a path: the header only, up to the first
- * cluster, so nothing near the end of the film is asked for. Bytes not there yet are not
- * waited for: a read that answers SE_READ_WAIT before the header's end gives NULL with code
+ * cluster. Only a film whose list of tracks comes after the film has its end asked for, where
+ * the header points to it, or without a pointer the first bytes of each cluster. Bytes not there
+ * yet are not waited for: a read that answers SE_READ_WAIT on the way gives NULL with code
  * bytes_not_there (ask again once more of the film is there), never a shorter list. The read
  * function is called on the calling thread only, and not after the call returns. NULL with code
- * invalid_argument, bytes_not_there, io_error or not_matroska. */
+ * invalid_argument, bytes_not_there, io_error, not_matroska or no_tracks_element. */
 SE_API char* se_media_subtitle_tracks(const se_media_source* source, char** error_json);
 
 enum { SE_STAGE_AUDIO = 0, SE_STAGE_LISTENING = 1, SE_STAGE_TRANSLATING = 2 };
