@@ -11,10 +11,10 @@ namespace subtitle_engine {
 
 class LanguageVote {
  public:
-  LanguageVote(double sure, int tries) : sure_(sure), tries_(tries) {}
+  explicit LanguageVote(int tries) : tries_(tries) {}
 
-  /// A piece with speech heard as language, sure this much: the language fixed, or empty while unsure.
-  std::string add(const std::string& language, double sure);
+  /// A piece with speech heard as language, sure this much of the needed: the language fixed, or empty while unsure.
+  std::string add(const std::string& language, double sure, double needed);
   /// The language most heard so far; empty with no votes.
   std::string winner() const;
   int votes() const { return votes_; }
@@ -24,7 +24,6 @@ class LanguageVote {
     int votes = 0;
     double sure = 0;
   };
-  double sure_;
   int tries_;
   int votes_ = 0;
   std::map<std::string, Tally> tally_;

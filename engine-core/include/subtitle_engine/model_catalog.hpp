@@ -41,10 +41,14 @@ class ModelCatalog {
   const ModelEntry* find(const std::string& id) const;
 
   /// The translators from source to target: none for the same language, one
-  /// pair, or two through the pivot language; nullopt when there is no way.
-  std::optional<std::vector<const ModelEntry*>> chain(const std::string& source, const std::string& target) const;
+  /// pair, or two through the pivot language; nullopt when there is no way. A
+  /// language the catalog has under another code ("zh" is "zh-Hans", "no" is "nb") counts as that one.
+  std::optional<std::vector<const ModelEntry*>> chain(const std::string& from, const std::string& to) const;
 
  private:
+  // The catalog's code of a language: its own when a translator has it, on either side (a
+  // catalog that names it one way as a source and another as a target finds only the first).
+  std::string named(const std::string& language) const;
   const ModelEntry* translator(const std::string& source, const std::string& target) const;
 
   std::string pivotLanguage_;

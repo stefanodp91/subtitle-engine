@@ -159,6 +159,41 @@ TEST(ModelCatalog, Chain) {
   EXPECT_FALSE(without->chain("es", "it").has_value());
 }
 
+// whisper says "zh" and "no", the catalog "zh-Hans" and "nb".
+TEST(ModelCatalog, ChainOfALanguageTheCatalogNamesDifferently) {
+  std::string error;
+  auto parsed = ModelCatalog::parse(
+      catalog(json::array({translator("en", "it"), translator("nb", "en"), translator("en", "nb"),
+                           translator("zh-Hans", "en", true), translator("zh-Hant", "en", true)}))
+          .dump(),
+      &error);
+  ASSERT_TRUE(parsed.has_value()) << error;
+  const auto idsOf = [&](const char* source, const char* target) {
+    const auto chain = parsed->chain(source, target);
+    return chain ? ids(*chain) : std::vector<std::string>{"none"};
+  };
+  EXPECT_EQ(idsOf("zh", "it"), (std::vector<std::string>{"zh-Hansen", "enit"}));
+  EXPECT_EQ(idsOf("zh", "en"), (std::vector<std::string>{"zh-Hansen"}));
+  EXPECT_EQ(idsOf("zh-Hant", "it"), (std::vector<std::string>{"zh-Hanten", "enit"})) << "a code it has stays";
+  EXPECT_EQ(idsOf("no", "it"), (std::vector<std::string>{"nben", "enit"}));
+  EXPECT_EQ(idsOf("nn", "it"), (std::vector<std::string>{"nben", "enit"}));
+  EXPECT_EQ(idsOf("en", "no"), (std::vector<std::string>{"ennb"}));
+  EXPECT_EQ(idsOf("no", "nb"), (std::vector<std::string>{}));
+}
+
+// A catalog that names it as whisper does wins over the other code.
+TEST(ModelCatalog, ChainPrefersTheCodeAsked) {
+  std::string error;
+  auto parsed = ModelCatalog::parse(
+      catalog(json::array({translator("nb", "en"), translator("no", "en")})).dump(), &error);
+  ASSERT_TRUE(parsed.has_value()) << error;
+  EXPECT_EQ(ids(*parsed->chain("no", "en")), (std::vector<std::string>{"noen"}));
+
+  parsed = ModelCatalog::parse(catalog(json::array({translator("en", "nb"), translator("en", "no")})).dump(), &error);
+  ASSERT_TRUE(parsed.has_value()) << error;
+  EXPECT_EQ(ids(*parsed->chain("en", "no")), (std::vector<std::string>{"enno"})) << "known only as a target";
+}
+
 TEST(ModelCatalog, SizesAddUp) {
   std::string error;
   auto parsed = ModelCatalog::parse(sample().dump(), &error);

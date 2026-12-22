@@ -368,7 +368,8 @@ TEST(SubtitlerCapi, RejectsLanguageKeysOutOfBounds) {
   se_media_source source = sourceOver(&f, fixture("audio_ac3.mkv"));
   for (const json& bad : {json{{"language_sure", -0.1}}, json{{"language_sure", 1.1}}, json{{"language_sure_no_speech", -0.1}}, json{{"language_sure_no_speech", 1.1}}, json{{"language_tries", 0}},
                           json{{"language_detect_ctx", -1}}, json{{"language_detect_ctx", 1501}},
-                          json{{"language_wordless_tries", -1}}}) {
+                          json{{"language_wordless_tries", -1}}, json{{"language_sure_short", -0.1}},
+                          json{{"language_sure_short", 1.1}}, json{{"language_short_speech_ms", -1}}}) {
     error = nullptr;
     const json spec{{"target_language", "it"}, {"config", bad}};
     EXPECT_EQ(se_subtitler_open(listener, &source, spec.dump().c_str(), nullptr, nullptr, &error), nullptr) << bad.dump();
@@ -377,7 +378,7 @@ TEST(SubtitlerCapi, RejectsLanguageKeysOutOfBounds) {
   error = nullptr;
   const json good{{"target_language", "it"},
                   {"config", {{"language_sure", 1.0}, {"language_tries", 1}, {"language_detect_ctx", 1500}, {"language_wordless_tries", 0},
-                              {"language_sure_no_speech", 0.0}, {"syllable_loop_min_repeats", 0}, {"syllable_loop_chars", 1}}}};
+                              {"language_sure_no_speech", 0.0}, {"language_sure_short", 1.0}, {"language_short_speech_ms", 0}, {"syllable_loop_min_repeats", 0}, {"syllable_loop_chars", 1}}}};
   se_subtitler* sub = se_subtitler_open(listener, &source, good.dump().c_str(), nullptr, nullptr, &error);
   EXPECT_NE(sub, nullptr) << errorCode(error);
   se_subtitler_close(sub);

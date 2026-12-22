@@ -126,9 +126,9 @@ Piece Subtitler::Impl::waitPiece(Cursor& cursor, const PieceRules& rules, const 
 // Hears a piece and adds its cues; false when the step went stale. The language
 // is fixed by the track or by the pieces with speech: whisper's words and the
 // voice detector's too, since on music whisper may write a line of one repeated
-// letter in a language it made up; and whisper sure enough of it, or the most
-// heard after the tries. While the language is not fixed, the voice
-// detector runs on the piece before it is heard (40-100 ms on a phone): only a
+// letter in a language it made up; and whisper sure enough of it, more so
+// on little speech, or the most heard after the tries. While the language is
+// not fixed, the voice detector runs on the piece before it is heard (40-100 ms on a phone): only a
 // piece with speech detects the language on the longer encoder, and not after
 // languageWordlessTries such pieces in a row with no words; after a
 // vote whisper was not sure of, a piece with no speech is not heard at all: held
@@ -146,7 +146,9 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   const bool retry = std::find(cfg.retryLanguages.begin(), cfg.retryLanguages.end(), language) != cfg.retryLanguages.end();
   options.temperatureInc = heardPieces > 0 && !language.empty() && retry ? cfg.temperatureInc : 0.0f;
   options.cancelled = stale;
-  const bool voiced = language.empty() && !recognizer.speech(piece.samples.data(), piece.samples.size(), piece.atMs).empty();
+  const std::vector<SpeechSpan> voice =
+      language.empty() ? recognizer.speech(piece.samples.data(), piece.samples.size(), piece.atMs) : std::vector<SpeechSpan>();
+  const bool voiced = !voice.empty();
   if (voiced && wordless < cfg.languageWordlessTries) options.detectCtx = cfg.languageDetectCtx;
   if (unsure && language.empty() && !voiced) return true;
   Heard heard;
@@ -167,7 +169,9 @@ bool Subtitler::Impl::hearInto(const Piece& piece, std::vector<HeardCue>* into, 
   if (voiced && !words) ++wordless;
   if (voiced && words) {
     wordless = 0;
-    language = vote.add(heard.detectedLanguage, heard.languageSure);
+    const bool little = speechWithin(voice, piece.endMs - piece.atMs) < cfg.languageShortSpeech.count();
+    const double needed = little ? std::max(cfg.languageSure, cfg.languageSureShort) : cfg.languageSure;
+    language = vote.add(heard.detectedLanguage, heard.languageSure, needed);
     timing.languageSure = heard.languageSure;
     timing.languageVotes = vote.votes();
     if (language.empty()) unsure = true;
