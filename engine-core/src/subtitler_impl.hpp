@@ -47,7 +47,7 @@ struct Listened {  // what one step heard, merged and final
 struct Subtitler::Impl {
   Impl(SpeechRecognizer& r, SubtitlerSpec s, Progress p)
       : recognizer(r), spec(std::move(s)), progress(std::move(p)), cleaner(spec.config.cleanup, spec.prompt),
-        formatter(spec.config.format), vote(spec.config.languageSure, spec.config.languageTries) {}
+        formatter(spec.config.format), vote(spec.config.languageTries) {}
 
   // subtitler_listen.cpp
   Listened listen(const Stale& stale);

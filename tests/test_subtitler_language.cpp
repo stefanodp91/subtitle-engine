@@ -128,6 +128,73 @@ TEST_F(LanguageTest, SureLanguageFixesAtOnce) {
   EXPECT_EQ(rec.calls().size(), 1u);
 }
 
+// A word or two of speech, in which whisper was 0.7 sure of another language: not enough to fix it.
+TEST_F(LanguageTest, AShortSpeechMustBeSurer) {
+  rec.script = {{2000, 3500}, {9000, 1000000}};
+  rec.languages = {{0, 3000, "vi", 0.7}, {3000, 24000, "en", 0.7}};  // the first piece ends at the pause
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "");
+  StepsRun run = stepUntil(*sub, 20000);
+  EXPECT_EQ(run.steps.back().audioLanguage, "en");
+  for (const auto& c : rec.calls()) EXPECT_NE(c.language, "vi") << "heard from " << c.startMs;
+}
+
+TEST_F(LanguageTest, AShortSpeechWhisperIsVerySureOfFixesIt) {
+  rec.script = {{2000, 3500}, {9000, 1000000}};
+  rec.languages = {{0, 8000, "fr", 0.8}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "fr");
+}
+
+// The speech adds up over the piece, and as much as languageShortSpeech is no longer short.
+TEST_F(LanguageTest, SpeechInPartsIsNotShort) {
+  rec.script = {{1000, 2300}, {2400, 3600}, {9000, 1000000}};  // too short a pause to end the piece
+  rec.languages = {{0, 8000, "fr", 0.6}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "fr");
+}
+
+TEST_F(LanguageTest, HowShortAndHowSureComeFromTheConfig) {
+  rec.script = {{2000, 3500}, {9000, 1000000}};
+  rec.languages = {{0, 8000, "fr", 0.7}};
+  SubtitlerSpec shorter = spec();
+  shorter.config.languageShortSpeech = 1500ms;
+  auto sub = openSubtitler(rec, source, shorter);
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "fr");
+
+  SubtitlerSpec lower = spec();
+  lower.config.languageSureShort = 0.65;
+  FileSource again(fixture("audio_long.mkv"));
+  sub = openSubtitler(rec, again, lower);
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "fr");
+}
+
+// A lower value for the short speech does not make it easier than the rest.
+TEST_F(LanguageTest, AShortSpeechIsNeverEasier) {
+  rec.script = {{2000, 3500}, {9000, 1000000}};
+  rec.languages = {{0, 8000, "vi", 0.6}, {8000, 24000, "en", 0.95}};
+  SubtitlerSpec s = spec();
+  s.config.languageSure = 0.9;
+  s.config.languageSureShort = 0.5;
+  auto sub = openSubtitler(rec, source, s);
+  sub->setTranslator(&translator);
+  EXPECT_EQ(sub->step().audioLanguage, "");
+}
+
+// An unsure short piece still votes: it counts among the tries.
+TEST_F(LanguageTest, AShortSpeechStillVotes) {
+  rec.script = {{2000, 3500}, {9000, 1000000}};
+  rec.languages = {{0, 8000, "en", 0.7}, {8000, 24000, "zh", 0.4}, {24000, 48000, "en", 0.3}};
+  auto sub = openSubtitler(rec, source, spec());
+  sub->setTranslator(&translator);
+  EXPECT_EQ(stepUntil(*sub, 50000).steps.back().audioLanguage, "en");
+}
+
 // Never sure: after languageTries pieces with speech the language most heard wins.
 TEST_F(LanguageTest, MostVotedLanguageAfterTries) {
   rec.languages = {{0, 8000, "en", 0.4}, {8000, 24000, "zh", 0.45}, {24000, 48000, "en", 0.3}};
@@ -317,7 +384,7 @@ TEST_F(LanguageTest, SavedLanguageWithoutRuleIsHeardAgain) {
 
 TEST_F(LanguageTest, SavedLanguageWithRuleIsKept) {
   const std::string path = folder("rule") + "/subtitles.json";
-  writeStore(path, "fr", 2);
+  writeStore(path, "fr", 3);
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   sub->step();
@@ -325,10 +392,10 @@ TEST_F(LanguageTest, SavedLanguageWithRuleIsKept) {
   EXPECT_EQ(rec.calls().front().language, "fr");
 }
 
-// Fixed by the rule of an earlier engine, which music could lead astray: heard again.
+// Fixed by the rule of an earlier engine, which a short piece could lead astray: heard again.
 TEST_F(LanguageTest, SavedLanguageOfTheRuleBeforeIsHeardAgain) {
   const std::string path = folder("rule_before") + "/subtitles.json";
-  writeStore(path, "fr", 1);
+  writeStore(path, "fr", 2);
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   EXPECT_EQ(sub->step().audioLanguage, "en");
@@ -336,7 +403,7 @@ TEST_F(LanguageTest, SavedLanguageOfTheRuleBeforeIsHeardAgain) {
 
 TEST_F(LanguageTest, SavedEmptyLanguageIsHeardAgain) {
   const std::string path = folder("empty") + "/subtitles.json";
-  writeStore(path, "", 2);
+  writeStore(path, "", 3);
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   Step s = sub->step();
@@ -350,5 +417,5 @@ TEST_F(LanguageTest, SavesTheLanguageRule) {
   auto sub = openSubtitler(rec, source, storedSpec(path));
   sub->setTranslator(&translator);
   sub->step();
-  EXPECT_NE(readAll(path).find(R"("language_rule":2)"), std::string::npos) << readAll(path);
+  EXPECT_NE(readAll(path).find(R"("language_rule":3)"), std::string::npos) << readAll(path);
 }
