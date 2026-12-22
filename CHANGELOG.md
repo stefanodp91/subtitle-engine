@@ -3,8 +3,28 @@
 All notable changes to subtitle-engine are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Released versions are the tags on `main`
-(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`, `v0.8.3`, `v0.8.4`); the versions in between were numbered on `develop` and went out with the
+(`v0.4.0`, `v0.4.2`, `v0.4.5`, `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.6.2`, `v0.6.3`, `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`, `v0.8.3`, `v0.8.4`, `v0.8.5`); the versions in between were numbered on `develop` and went out with the
 next release.
+
+## 0.8.5 - 2026-12-23
+
+### Fixed
+
+- Many language tags of an audio track were ignored (`hrv`, `cat`, `slo`, `nob`, `bul` and many more), and the
+  language was guessed from the voice. Now every ISO 639-2 code of a language whisper knows is read, and `nb`.
+- Subtitles from audio in Chinese or Norwegian never found their translator: whisper says `zh` and `no`, the catalog
+  `zh-Hans` and `nb`. `se_catalog_chain` and `se_catalog_translator_spec` take both; `nn` goes to `nb` too, the
+  nearest there is. Norwegian audio needs no translator for subtitles in `nb`.
+- A piece with a word or two of speech could fix a wrong language for the whole film. With less than
+  `language_short_speech_ms` of speech (2500) whisper must be `language_sure_short` of it (0.8) instead of
+  `language_sure`; an unsure piece still votes. A language saved by an earlier version is heard again.
+
+### Known limits
+
+- The subtitles saved by an earlier version stay, even those made in a wrong language: only their film's language is
+  heard again. Remove the file to make them again.
+- whisper does not say the script of Chinese: text it writes in traditional characters goes through the
+  translator for simplified ones, unless the caller asks for `zh-Hant`.
 
 ## 0.8.4 - 2026-12-20
 

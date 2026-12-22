@@ -6,6 +6,8 @@
 #include <set>
 #include <stdexcept>
 
+#include "language_codes.hpp"
+
 using nlohmann::json;
 
 namespace subtitle_engine {
@@ -173,8 +175,15 @@ const ModelEntry* ModelCatalog::translator(const std::string& source, const std:
   return nullptr;
 }
 
-std::optional<std::vector<const ModelEntry*>> ModelCatalog::chain(const std::string& source,
-                                                                  const std::string& target) const {
+std::string ModelCatalog::named(const std::string& language) const {
+  for (const auto& m : models_)
+    if (m.kind == ModelKind::kTranslator && (m.sourceLanguage == language || m.targetLanguage == language)) return language;
+  const std::string twin = catalogTwin(language);
+  return twin.empty() ? language : twin;
+}
+
+std::optional<std::vector<const ModelEntry*>> ModelCatalog::chain(const std::string& from, const std::string& to) const {
+  const std::string source = named(from), target = named(to);
   if (source == target) return std::vector<const ModelEntry*>{};
   if (const auto* direct = translator(source, target)) return std::vector<const ModelEntry*>{direct};
   if (source == pivotLanguage_ || target == pivotLanguage_) return std::nullopt;

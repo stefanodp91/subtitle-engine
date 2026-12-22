@@ -110,7 +110,9 @@ SE_API void se_listener_close(se_listener* listener);
  *   the engine's defaults: piece_ms, cut_min_ms, first_piece_ms, first_cut_ms, first_pause_min_ms,
  *   first_pause_open_ms, pause_min_ms, min_tail_ms, first_probe_every_ms, stall_ms, wait_poll_ms,
  *   read_ahead_ms, jump_margin_ms (0 by default: no margin), retry_languages, temperature_inc,
- *   language_sure (0.5, 0 to 1), language_tries (3, at least 1), language_detect_ctx (750, 0 to
+ *   language_sure (0.5, 0 to 1), language_short_speech_ms (2500, at least 0) and language_sure_short (0.8,
+ *   0 to 1: how sure whisper must be instead on a piece with less speech than that, never less than
+ *   language_sure), language_tries (3, at least 1), language_detect_ctx (750, 0 to
  *   1500: the encoder's length the language is detected on, for a piece with speech; 0 the piece's
  *   own), language_wordless_tries (3, at least 0: after that many pieces in a row with speech and no
  *   words, the piece's own length until one votes), language_sure_no_speech (0.7, 0 to 1: how sure
@@ -123,7 +125,7 @@ SE_API void se_listener_close(se_listener* listener);
  *   credit_patterns,
  *   sentence_pause_ms, double_listen (false by default), second_piece_ms, double_margin, double_fill_sure, loop_ratio,
  *   dense_chars_per_s, dense_min_chars.
- * The five language keys are checked: out of their bounds, the spec is not valid.
+ * The seven language keys are checked: out of their bounds, the spec is not valid.
  * progress may be NULL. NULL with code invalid_argument, io_error, no_audio, unsupported_codec or
  * needs_end_of_file. */
 typedef struct se_subtitler se_subtitler;
@@ -147,7 +149,7 @@ SE_API int se_subtitler_set_translator(se_subtitler* subtitler, se_translator* t
  * "reheard" (a cue packed denser than speech cut the piece back), "language_sure" (how sure whisper
  * was of the language it detected in the step's pieces with speech; -1 when none voted), "language_votes"
  * (the pieces with speech that voted for the audio's language so far)}, for diagnostics. When the track
- * does not say its language, a piece with speech fixes it if whisper is language_sure of it, or after
+ * does not say its language, a piece with speech fixes it if whisper is language_sure of it (language_sure_short on little speech), or after
  * language_tries such pieces the language most heard; until then the steps make nothing ready (no cues,
  * "ready_until_ms" = "from_ms", "audio_language" ""), and what they heard is heard again in the language
  * fixed; after a vote whisper was not sure of, a piece with no speech is not heard until then, and before

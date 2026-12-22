@@ -2,12 +2,12 @@
 
 namespace subtitle_engine {
 
-std::string LanguageVote::add(const std::string& language, double sure) {
+std::string LanguageVote::add(const std::string& language, double sure, double needed) {
   ++votes_;
   Tally& t = tally_[language];
   ++t.votes;
   t.sure += sure;
-  if (sure >= sure_) return language;
+  if (sure >= needed) return language;
   return votes_ >= tries_ ? winner() : std::string();
 }
 

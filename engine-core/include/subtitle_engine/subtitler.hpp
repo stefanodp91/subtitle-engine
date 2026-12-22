@@ -35,6 +35,10 @@ struct SubtitlerConfig {
   // is this sure of; never sure, after this many pieces with speech the language most heard wins.
   double languageSure = 0.5;
   int languageTries = 3;
+  // With less speech than this in the piece, a word or two that whisper often takes for another
+  // language, it must be this sure instead (never less than languageSure).
+  std::chrono::milliseconds languageShortSpeech{2500};
+  double languageSureShort = 0.8;
   // Until the language is fixed, what whisper writes on a piece with no speech, or that is mostly a loop, is
   // kept only when it is this sure of its language: on music it makes up a line in one it guessed.
   double languageSureNoSpeech = 0.7;

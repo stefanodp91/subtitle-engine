@@ -79,6 +79,10 @@ SubtitlerConfig configFrom(const json& c) {
   take(c, "retry_languages", &cfg.retryLanguages);
   takeWithin(c, "language_sure", 0.0, 1.0, &cfg.languageSure);
   takeWithin(c, "language_sure_no_speech", 0.0, 1.0, &cfg.languageSureNoSpeech);
+  takeWithin(c, "language_sure_short", 0.0, 1.0, &cfg.languageSureShort);
+  int64_t shortSpeechMs = cfg.languageShortSpeech.count();
+  takeWithin<int64_t>(c, "language_short_speech_ms", 0, INT64_MAX, &shortSpeechMs);
+  cfg.languageShortSpeech = Ms(shortSpeechMs);
   takeWithin(c, "language_tries", 1, INT_MAX, &cfg.languageTries);
   takeWithin(c, "language_detect_ctx", 0, kFullAudioCtx, &cfg.languageDetectCtx);
   takeWithin(c, "language_wordless_tries", 0, INT_MAX, &cfg.languageWordlessTries);

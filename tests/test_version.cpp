@@ -2,4 +2,4 @@
 
 #include "subtitle_engine_c.h"
 
-TEST(Version, ReportsSemver) { EXPECT_STREQ(se_version(), "0.8.4"); }
+TEST(Version, ReportsSemver) { EXPECT_STREQ(se_version(), "0.8.5"); }
